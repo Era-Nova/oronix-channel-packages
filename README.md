@@ -33,7 +33,8 @@ compat.json     app compatibility rules (compat.nix)
 
 Store items and templates are keyed by their attribute name. A store item carries its store
 path; an unfree item also carries its `.drv`, since no binary cache serves it and the client
-builds it locally without evaluation.
+builds it locally without evaluation. A template names its package by its attribute under
+`packages` in `outputs.json`.
 
 Attributes in `outputs.json`:
 

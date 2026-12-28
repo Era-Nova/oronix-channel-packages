@@ -76,9 +76,11 @@
         }
         // lib.optionalAttrs unfree { drv = builtins.unsafeDiscardStringContext item.package.drvPath; };
 
-      templates = lib.mapAttrs (_: t: t // { package = outPath t.package; }) (
-        import ./templates.nix { inherit (released) packages; }
-      );
+      templates = lib.mapAttrs (
+        id: t:
+        assert lib.assertMsg (released.packages ? ${t.package}) "template ${id}: no package ${t.package}";
+        t
+      ) (import ./templates.nix);
 
       channelJson = builtins.toJSON {
         schemaVersion = 1;
