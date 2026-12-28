@@ -84,6 +84,34 @@ own closure. In `gpu.json` each line lists its versions newest first under `vers
 (`host` also carries `minApi` and `needsLibHardware`). Removing a version from `drivers.json`
 withdraws it. `outputs.json` lists the same store paths under `gpu.<line>.<version>.{host,guest}`.
 
+Device rules are matched in order and the first match wins; `unsupported` rules come before
+`recommend` rules. `manufacturers`, `requireOneUi` and `kernelDevicesPresent` must all hold; the
+hardware predicates (`rendererRegex`, `adrenoExact`, `adrenoRange`, `socPrefixes`) match if any of
+them does, or only if all do with `allOf`. `gpu/scripts/match_device.py` is the reference matcher
+and `gpu/tests/device_fixtures.json` its golden cases. The compatibility tables in `gpu/docs/` are
+generated from the same files by `gpu/scripts/gen_compat_docs.py`.
+
+### How drivers get in
+
+Each file in `gpu/recipes/` names where a driver line's builds come from:
+
+- `ingest` recipes follow an upstream repository's GitHub releases. The daily
+  [GPU ingest](.github/workflows/gpu-ingest.yml) run classifies new release assets, repacks each
+  side into a driver ZIP, checks its ELF (16 KiB `PT_LOAD` alignment, allowed `DT_NEEDED`, symbol
+  versions, entry points, required `.rodata` markers), publishes the ZIPs as a release of this
+  repository and records the version in `drivers.json`. A tag that fails the checks is reported in
+  the run and tried again the next day.
+- `build` recipes are Mesa builds from a pinned commit and patches, run by hand with
+  [GPU build Mesa driver](.github/workflows/gpu-build-mesa.yml); they are recorded the same way. The
+  ingest run also opens an issue when a build recipe's upstream moves.
+
+Both commit `drivers.json` to `main` and start the publish workflow. `gpu/scripts/check_rules.py`
+checks what gpu.nix cannot (GPU environment variables against the allowlist, regexes, rule order,
+recipe and driver fields); [GPU checks](.github/workflows/gpu-check.yml) runs it with the unit tests.
+
+To withdraw a version, delete it from `drivers.json`. To stop following an upstream, set the
+recipe's `lifecycle` to anything but `active`.
+
 ## Contributing packages
 
 Packages wrap upstream nixpkgs (scripts, configuration, `buildEnv`, path patching) and do not

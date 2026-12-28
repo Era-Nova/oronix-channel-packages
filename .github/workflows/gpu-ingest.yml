@@ -1,0 +1,199 @@
+name: GPU ingest
+
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      recipe:
+        description: "Ingest one recipe id (blank = all active ingest recipes)"
+        type: string
+        required: false
+        default: ""
+      dry_run:
+        description: "Verify upstream assets without publishing releases or committing"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: gpu-ingest
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: gpu
+
+jobs:
+  ingest:
+    name: Ingest, verify and record new upstream drivers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+
+      # patchelf 0.18.0 keeps the 16 KiB / 64 KiB PT_LOAD alignment when it edits a driver.
+      - name: Install patchelf 0.18.0
+        run: |
+          set -euo pipefail
+          curl -fsSL \
+            "https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0-x86_64.tar.gz" \
+            -o "$RUNNER_TEMP/patchelf.tar.gz"
+          mkdir -p "$RUNNER_TEMP/patchelf"
+          tar -xzf "$RUNNER_TEMP/patchelf.tar.gz" -C "$RUNNER_TEMP/patchelf"
+          echo "$RUNNER_TEMP/patchelf/bin" >> "$GITHUB_PATH"
+
+      - name: Ingest
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RECIPE: ${{ inputs.recipe }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          args=()
+          [ -z "$RECIPE" ] || args+=(--recipe "$RECIPE")
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); else args+=(--publish); fi
+          python3 scripts/ingest.py "${args[@]}"
+
+      - name: Record and publish
+        if: ${{ inputs.dry_run != true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 scripts/check_rules.py
+          python3 scripts/gen_compat_docs.py
+          if git diff --quiet -- drivers.json docs/; then
+            echo "No new drivers."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add drivers.json docs/
+          git commit -qm "Record new upstream GPU drivers"
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main
+          # Pushes made with GITHUB_TOKEN start no workflows, so publish the channel explicitly.
+          gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  watch-build-recipes:
+    name: Watch active build recipes for upstream updates
+    if: ${{ inputs.dry_run != true && inputs.recipe == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check upstream releases and tracking PRs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 scripts/watch_build_recipes.py --output-json "$RUNNER_TEMP/build-watch.json"
+
+      - name: Open or update upstream-watch tracking issues
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          doc = json.loads((Path(os.environ["RUNNER_TEMP"]) / "build-watch.json").read_text(encoding="utf-8"))
+          attention = [r for r in doc.get("recipes") or [] if r.get("needs_attention")]
+          if not attention:
+              print("All active build recipes are up to date; no issues to open or update.")
+              raise SystemExit(0)
+
+          subprocess.run(
+              [
+                  "gh",
+                  "label",
+                  "create",
+                  "upstream-watch",
+                  "--color",
+                  "0E8A16",
+                  "--description",
+                  "Upstream release or PR update for active build recipes",
+                  "--force",
+              ],
+              check=False,
+          )
+
+          open_issues = json.loads(
+              subprocess.check_output(
+                  [
+                      "gh",
+                      "issue",
+                      "list",
+                      "--label",
+                      "upstream-watch",
+                      "--state",
+                      "open",
+                      "--json",
+                      "number,title,body,comments",
+                      "--limit",
+                      "30",
+                  ],
+                  text=True,
+              )
+          )
+
+          for rec in attention:
+              recipe_id = rec["recipe_id"]
+              recipe_marker = rec["recipe_marker"]
+              event_marker = rec["event_marker"]
+              title = rec["issue_title"]
+              body = rec["issue_body"]
+
+              body_path = Path(os.environ["RUNNER_TEMP"]) / f"build-watch-{recipe_id}.md"
+              body_path.write_text(body, encoding="utf-8")
+
+              matched = [
+                  iss
+                  for iss in open_issues
+                  if recipe_marker in str(iss.get("body") or "")
+                  or str(iss.get("title") or "").startswith(f"[Upstream Watch] {recipe_id}:")
+              ]
+              if not matched:
+                  subprocess.run(
+                      [
+                          "gh",
+                          "issue",
+                          "create",
+                          "--label",
+                          "upstream-watch",
+                          "--title",
+                          title,
+                          "--body-file",
+                          str(body_path),
+                      ],
+                      check=True,
+                  )
+              else:
+                  issue = matched[0]
+                  num = str(issue["number"])
+                  seen = [str(issue.get("body") or "")] + [
+                      str(c.get("body") or "") for c in (issue.get("comments") or [])
+                  ]
+                  if any(event_marker in text for text in seen):
+                      print(f"Issue #{num} already records {event_marker}; skipping duplicate comment.")
+                  else:
+                      subprocess.run(["gh", "issue", "edit", num, "--title", title], check=True)
+                      subprocess.run(
+                          ["gh", "issue", "comment", num, "--body-file", str(body_path)],
+                          check=True,
+                      )
+          PY

@@ -38,9 +38,12 @@ let
         pkgs.jq
         pkgs.autoPatchelfHook
       ];
+      # The libraries gpu/scripts/common.py allows guest drivers to depend on.
       buildInputs = with pkgs; [
         zlib
         zstd
+        expat
+        spirv-tools
         libdrm
         wayland
         libxcb
