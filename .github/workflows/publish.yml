@@ -77,7 +77,7 @@ jobs:
           set -euo pipefail
           channel=$(nix build --no-link --print-out-paths .#channel)
           python3 - "$channel" "$RUNNER_TEMP" <<'PY'
-          import json, sys
+          import json, re, sys
           root, tmp = sys.argv[1], sys.argv[2]
           def walk(v, path):
               if isinstance(v, dict):
@@ -85,17 +85,19 @@ jobs:
                       yield from walk(w, path + [k])
               else:
                   yield path, v
+          def attr(k):
+              return k if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_'-]*", k) else json.dumps(k)
           released = list(walk(json.load(open(f"{root}/outputs.json")), []))
           items = json.load(open(f"{root}/store.json"))["items"]
           with open(f"{tmp}/attrs", "w") as f:
-              f.writelines(f".#{'.'.join(p)}\n" for p, _ in released)
+              f.writelines(f".#{'.'.join(map(attr, p))}\n" for p, _ in released)
           with open(f"{tmp}/outs", "w") as f:
               f.writelines(f"{o}\n" for _, o in released)
               f.writelines(f"{i['out']}\n" for i in items.values() if not i["unfree"])
           with open(f"{tmp}/unfree", "w") as f:
               f.writelines(f".#store.{k}\n" for k, i in items.items() if i["unfree"])
           PY
-          xargs nix build --no-link < "$RUNNER_TEMP/attrs"
+          xargs -d '\n' nix build --no-link < "$RUNNER_TEMP/attrs"
           xargs nix path-info --derivation < "$RUNNER_TEMP/unfree" > "$RUNNER_TEMP/drvs"
           echo "CHANNEL=$channel" >> "$GITHUB_ENV"
 
@@ -106,7 +108,7 @@ jobs:
           CACHIX_SIGNING_KEY: ${{ secrets.CACHIX_SIGNING_KEY }}
         run: |
           set -euo pipefail
-          cachix push "$CACHE" "$CHANNEL" $(xargs nix path-info < "$RUNNER_TEMP/attrs")
+          cachix push "$CACHE" "$CHANNEL" $(xargs -d '\n' nix path-info < "$RUNNER_TEMP/attrs")
           xargs nix-store -qR < "$RUNNER_TEMP/drvs" | cachix push "$CACHE"
 
       # Fetches the channel the way a client does before the pointer advertises it.
