@@ -61,20 +61,20 @@ jobs:
           echo "--- channel narinfo"
           curl -fsS "$url/$(basename "$CHANNEL" | cut -c1-32).narinfo" | grep -E '^(StorePath|CA|Sig):'
 
-          subs="--option substituters $url https://cache.nixos.org"
+          subs=(--option substituters "$url https://cache.nixos.org")
           client="local?root=$RUNNER_TEMP/client"
-          nix build --store "$client" $subs --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY" \
+          nix build --store "$client" "${subs[@]}" --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY" \
             --max-jobs 0 --no-link "$CHANNEL"
           nix path-info --store "$client" --json --json-format 1 "$CHANNEL" \
             | python3 -c 'import json,sys; d=next(iter(json.load(sys.stdin).values())); assert d["ca"] is None, d["ca"]; print("channel root ca:", d["ca"])'
           core=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["core"])' "$RUNNER_TEMP/client$CHANNEL/outputs.json")
           test "$core" = "$CORE"
-          nix build --store "$client" $subs --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY" \
+          nix build --store "$client" "${subs[@]}" --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY" \
             --max-jobs 0 --no-link "$core"
           echo "core substituted: $core"
 
           echo "--- channel rejected when only cache.nixos.org is trusted"
-          if nix build --store "local?root=$RUNNER_TEMP/untrusted" $subs --option trusted-public-keys "$NIXOS_KEY" \
+          if nix build --store "local?root=$RUNNER_TEMP/untrusted" "${subs[@]}" --option trusted-public-keys "$NIXOS_KEY" \
                --max-jobs 0 --no-link "$CHANNEL" 2>&1 | tail -2; then
             echo "channel accepted without the channel key" >&2; exit 1
           fi
@@ -84,8 +84,8 @@ jobs:
         run: |
           set -euo pipefail
           drvstore="local?root=$RUNNER_TEMP/drv"
-          nix copy --from "https://$CACHE.cachix.org" --to "$drvstore" \
-            --option trusted-public-keys "$CHANNEL_KEY" "$CORE_DRV"
+          nix-store --store "$drvstore" --option substituters "https://$CACHE.cachix.org https://cache.nixos.org" \
+            --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY" -r "$CORE_DRV"
           # Only cache.nixos.org: core itself is not substitutable here, so it is built locally.
           out=$(nix build --store "$drvstore" --option substituters https://cache.nixos.org \
             --option trusted-public-keys "$NIXOS_KEY" --no-link --print-out-paths "$CORE_DRV^out")
