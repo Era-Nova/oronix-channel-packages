@@ -81,14 +81,14 @@ jobs:
         run: |
           set -euo pipefail
           client="local?root=$RUNNER_TEMP/client"
-          trust=(--option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY")
-          opts=(--store "$client" --max-jobs 0 --no-link "${trust[@]}"
+          opts=(--store "$client" --max-jobs 0 --no-link
+            --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY"
             --option substituters "https://$CACHE.cachix.org https://cache.nixos.org")
           nix build "${opts[@]}" "$CHANNEL"
           nix path-info --store "$client" --json --json-format 1 "$CHANNEL" \
             | python3 -c 'import json,sys; assert next(iter(json.load(sys.stdin).values()))["ca"] is None'
           xargs nix build "${opts[@]}" < "$RUNNER_TEMP/outs"
-          xargs nix copy "${trust[@]}" --from "https://$CACHE.cachix.org" --to "$client" < "$RUNNER_TEMP/drvs"
+          xargs nix build "${opts[@]}" < "$RUNNER_TEMP/drvs"
 
       - name: Publish pointer
         if: github.event_name == 'push'
