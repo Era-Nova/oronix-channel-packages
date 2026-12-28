@@ -147,12 +147,7 @@ jobs:
               body_path = Path(os.environ["RUNNER_TEMP"]) / f"build-watch-{recipe_id}.md"
               body_path.write_text(body, encoding="utf-8")
 
-              matched = [
-                  iss
-                  for iss in open_issues
-                  if recipe_marker in str(iss.get("body") or "")
-                  or str(iss.get("title") or "").startswith(f"[Upstream Watch] {recipe_id}:")
-              ]
+              matched = [iss for iss in open_issues if recipe_marker in str(iss.get("body") or "")]
               if not matched:
                   subprocess.run(
                       [

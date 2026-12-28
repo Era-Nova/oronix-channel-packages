@@ -16,18 +16,8 @@ on:
         type: string
         required: false
         default: ""
-      build_guest:
-        description: "Build the Guest Linux glibc aarch64 driver"
-        type: boolean
-        required: true
-        default: true
-      build_host:
-        description: "Build the Host Android Bionic aarch64 (API 29, 16 KiB) driver"
-        type: boolean
-        required: true
-        default: true
       publish_release:
-        description: "Publish the checked driver archives as a release and record them in gpu/drivers.json"
+        description: "Publish the host archive as a release and record the build in gpu/drivers.json"
         type: boolean
         required: true
         default: true
@@ -43,23 +33,21 @@ defaults:
   run:
     working-directory: gpu
 
+env:
+  MESA_REPO: https://gitlab.freedesktop.org/mesa/mesa.git
+  CACHE: oronix-channel-packages
+
 jobs:
   resolve-recipe:
     name: Resolve Recipe Parameters
     runs-on: ubuntu-24.04
     outputs:
-      profile: ${{ steps.load.outputs.profile }}
       kind: ${{ steps.load.outputs.kind }}
       driver: ${{ steps.load.outputs.driver }}
       release_tag: ${{ steps.load.outputs.release_tag }}
-      mesa_repo: ${{ steps.load.outputs.mesa_repo }}
       mesa_commit: ${{ steps.load.outputs.mesa_commit }}
-      upstream_repo: ${{ steps.load.outputs.upstream_repo }}
-      upstream_ref: ${{ steps.load.outputs.upstream_ref }}
-      helper_repo: ${{ steps.load.outputs.helper_repo }}
-      helper_ref: ${{ steps.load.outputs.helper_ref }}
+      host_platforms: ${{ steps.load.outputs.host_platforms }}
       android_api: ${{ steps.load.outputs.android_api }}
-      harmony42_compat: ${{ steps.load.outputs.harmony42_compat }}
       lib_name: ${{ steps.load.outputs.lib_name }}
     steps:
       - uses: actions/checkout@v7
@@ -78,18 +66,12 @@ jobs:
           bld = rec["build"]
           tag = os.environ["TAG_OVERRIDE"].strip() or bld["defaultReleaseTag"]
           out = {
-              "profile": bld["profile"],
               "kind": rec["driverKind"],
               "driver": rec["driver"],
               "release_tag": tag,
-              "mesa_repo": bld["mesaRepo"],
               "mesa_commit": bld["mesaCommit"],
-              "upstream_repo": bld.get("upstreamRepo", ""),
-              "upstream_ref": bld.get("upstreamRef", ""),
-              "helper_repo": bld.get("helperRepo", ""),
-              "helper_ref": bld.get("helperRef", ""),
-              "android_api": str(bld.get("androidApi", 29)),
-              "harmony42_compat": "1" if bld.get("harmony42Compat") else "0",
+              "host_platforms": bld["hostPlatforms"],
+              "android_api": str(bld["androidApi"]),
               "lib_name": kinds[rec["driverKind"]]["library"],
           }
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
@@ -98,179 +80,19 @@ jobs:
           print(json.dumps(out, indent=2))
           PY
 
-  build-guest-glibc:
-    name: Build Guest Linux glibc aarch64 (${{ inputs.recipe }})
-    needs: [resolve-recipe]
-    if: ${{ inputs.build_guest }}
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 90
-    env:
-      RECIPE_ID: ${{ inputs.recipe }}
-      PROFILE: ${{ needs.resolve-recipe.outputs.profile }}
-      KIND: ${{ needs.resolve-recipe.outputs.kind }}
-      DRIVER: ${{ needs.resolve-recipe.outputs.driver }}
-      RELEASE_TAG: ${{ needs.resolve-recipe.outputs.release_tag }}
-      MESA_REPO: ${{ needs.resolve-recipe.outputs.mesa_repo }}
-      MESA_COMMIT: ${{ needs.resolve-recipe.outputs.mesa_commit }}
-      UPSTREAM_REPO: ${{ needs.resolve-recipe.outputs.upstream_repo }}
-      UPSTREAM_REF: ${{ needs.resolve-recipe.outputs.upstream_ref }}
-      HARMONY42_COMPAT: ${{ needs.resolve-recipe.outputs.harmony42_compat }}
-      LIB_NAME: ${{ needs.resolve-recipe.outputs.lib_name }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Install native ARM64 Mesa dependencies
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          PKGS=(
-            bison binutils ca-certificates clang-18 curl flex git glslang-tools
-            libdrm-dev libexpat1-dev libwayland-dev libwayland-egl-backend-dev
-            libx11-dev libx11-xcb-dev libxcb-dri3-dev libxcb-present-dev
-            libxcb-randr0-dev libxcb-shm0-dev libxcb-sync-dev libxcb-xfixes0-dev
-            libxcb1-dev libxshmfence-dev ninja-build pkg-config python3-mako
-            python3-packaging python3-pip python3-venv python3-yaml
-            spirv-headers unzip wayland-protocols zip zlib1g-dev libzstd-dev
-          )
-          if [ "$KIND" = "panvk" ]; then
-            PKGS+=(
-              libclang-18-dev libclang-common-18-dev libclang-cpp18-dev
-              libclc-18-dev libllvmspirvlib-18-dev llvm-18-dev spirv-tools
-            )
-          fi
-          sudo apt-get install -y --no-install-recommends "${PKGS[@]}"
-
-          python3 -m venv "$RUNNER_TEMP/mesa-venv"
-          "$RUNNER_TEMP/mesa-venv/bin/pip" install --no-cache-dir 'meson>=1.7.0' mako pyyaml packaging
-          echo "$RUNNER_TEMP/mesa-venv/bin" >> "$GITHUB_PATH"
-
-      - name: Prepare patched Mesa source tree
-        run: |
-          set -euo pipefail
-          WORK="$RUNNER_TEMP/guest-build"
-          rm -rf "$WORK" && mkdir -p "$WORK"
-          git init "$WORK/mesa"
-          git -C "$WORK/mesa" remote add origin "$MESA_REPO"
-          git -C "$WORK/mesa" fetch --depth=1 origin "$MESA_COMMIT"
-          git -C "$WORK/mesa" checkout --detach FETCH_HEAD
-          test "$(git -C "$WORK/mesa" rev-parse HEAD)" = "$MESA_COMMIT"
-
-          if [ "$PROFILE" = "panvk-mesa27-zenithblue" ]; then
-            git clone --filter=blob:none --no-checkout --sparse "https://github.com/${UPSTREAM_REPO}.git" "$WORK/upstream"
-            git -C "$WORK/upstream" sparse-checkout set --no-cone '/patches/mesa-27/[0-9][0-9][0-9][0-9]-*.patch'
-            git -C "$WORK/upstream" fetch --depth=1 origin "$UPSTREAM_REF"
-            git -C "$WORK/upstream" checkout --detach FETCH_HEAD
-            mapfile -t ups < <(LC_ALL=C find "$WORK/upstream/patches/mesa-27" -maxdepth 1 -type f -name '[0-9][0-9][0-9][0-9]-*.patch' | LC_ALL=C sort)
-            for p in "${ups[@]}"; do
-              git -C "$WORK/mesa" apply --check "$p"
-              git -C "$WORK/mesa" apply "$p"
-            done
-          elif [ "$PROFILE" = "panvk-kirin990" ]; then
-            git clone --filter=blob:none --no-checkout --sparse "https://github.com/${UPSTREAM_REPO}.git" "$WORK/upstream"
-            git -C "$WORK/upstream" sparse-checkout set --no-cone '/patches/' '/harmony42/'
-            git -C "$WORK/upstream" fetch --depth=1 origin "$UPSTREAM_REF"
-            git -C "$WORK/upstream" checkout --detach FETCH_HEAD
-            git -C "$WORK/mesa" apply --whitespace=nowarn "$WORK/upstream/patches/base/zenithblue-jm-v7-series-on-mesa-a379b735.patch"
-            mapfile -t kpatches < <(LC_ALL=C find "$WORK/upstream/patches" -maxdepth 1 -type f -name '[0-9][0-9][0-9][0-9]-*.patch' | LC_ALL=C sort)
-            for p in "${kpatches[@]}"; do
-              git -C "$WORK/mesa" apply --whitespace=nowarn "$p"
-            done
-            if [ "$HARMONY42_COMPAT" = "1" ]; then
-              python3 "$WORK/upstream/harmony42/apply_atom72.py" "$WORK/mesa/src/panfrost/lib/kmod/kbase_kmod.c"
-              python3 "$WORK/upstream/harmony42/apply_rotation_compat.py" "$WORK/mesa/src/panfrost/vulkan/panvk_physical_device.c"
-            fi
-          fi
-
-          # Apply local recipe patches (strict check)
-          mapfile -t lpatches < <(python3 -c 'import json,os; print("\n".join(json.load(open(f"recipes/{os.environ[\"RECIPE_ID\"]}.json"))["build"].get("localPatches", [])))')
-          for lp in "${lpatches[@]}"; do
-            [ -z "$lp" ] && continue
-            git -C "$WORK/mesa" apply --check "$GITHUB_WORKSPACE/gpu/$lp"
-            git -C "$WORK/mesa" apply "$GITHUB_WORKSPACE/gpu/$lp"
-          done
-          echo "WORK=$WORK" >> "$GITHUB_ENV"
-
-      - name: Compile Guest Linux glibc ICD
-        run: |
-          set -euo pipefail
-          cat > "$WORK/native.ini" <<'EOF'
-          [binaries]
-          c = 'clang-18'
-          cpp = 'clang++-18'
-          llvm-config = '/usr/bin/llvm-config-18'
-          EOF
-
-          if [ "$KIND" = "panvk" ]; then
-            meson setup "$WORK/host-tools" "$WORK/mesa" --native-file "$WORK/native.ini" \
-              -Dbuildtype=release -Dgallium-drivers= -Dvulkan-drivers=panfrost -Dpanfrost-kmds=kbase \
-              -Dpanfrost-rust=false -Dplatforms= -Dglx=disabled -Degl=disabled -Dgbm=disabled \
-              -Dopengl=false -Dgles1=disabled -Dgles2=disabled -Dmesa-clc=enabled -Dinstall-mesa-clc=true \
-              -Dprecomp-compiler=enabled -Dinstall-precomp-compiler=true -Dllvm=enabled \
-              -Dzstd=disabled -Dlibunwind=disabled -Dvalgrind=disabled
-            ninja -j"$(nproc)" -C "$WORK/host-tools" \
-              src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 src/panfrost/clc/panfrost_compile
-            mkdir -p "$WORK/host-tools/bin"
-            for t in src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 src/panfrost/clc/panfrost_compile; do
-              ln -sf "../$t" "$WORK/host-tools/bin/$(basename "$t")"
-            done
-            PATH="$WORK/host-tools/bin:$PATH" \
-            meson setup "$WORK/build-guest" "$WORK/mesa" --native-file "$WORK/native.ini" \
-              -Dbuildtype=release -Dplatforms=x11,wayland -Dgallium-drivers= -Dvulkan-drivers=panfrost \
-              -Dpanfrost-kmds=kbase -Dpanfrost-rust=false -Dmesa-clc=system -Dprecomp-compiler=system \
-              -Dllvm=disabled -Dspirv-tools=disabled -Dxlib-lease=disabled \
-              -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false \
-              -Dglx=disabled -Dgbm=disabled -Dzstd=disabled -Dlibunwind=disabled -Dvalgrind=disabled \
-              -Dcpp_link_args='-static-libstdc++ -static-libgcc'
-          else
-            # Turnip KGSL (zero LLVM, ~4 min native ARM64)
-            meson setup "$WORK/build-guest" "$WORK/mesa" --native-file "$WORK/native.ini" \
-              -Dbuildtype=release -Dplatforms=x11,wayland -Dgallium-drivers= -Dvulkan-drivers=freedreno \
-              -Dfreedreno-kmds=kgsl -Dllvm=disabled -Dxlib-lease=disabled \
-              -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false \
-              -Dglx=disabled -Dgbm=disabled -Dlibunwind=disabled -Dvalgrind=disabled \
-              -Dcpp_link_args='-static-libstdc++ -static-libgcc'
-          fi
-          ninja -j"$(nproc)" -C "$WORK/build-guest"
-
-      - name: Check the library and pack it with its ICD manifest
-        run: |
-          set -euo pipefail
-          SO="$(find "$WORK/build-guest" -type f -name "$LIB_NAME" | head -n 1)"
-          test -f "$SO"
-          python3 scripts/verify_driver.py "$SO" --mode guest --recipe "$RECIPE_ID" --rtld-now
-          DIST="$WORK/dist"
-          mkdir -p "$DIST"
-          ICD="$(find "$WORK/build-guest" -type f -name '*_icd.*.json' | head -n 1)"
-          zip -jX "$DIST/${DRIVER}-${RELEASE_TAG}-guest.zip" "$SO" ${ICD:+"$ICD"}
-          echo "GUEST_DIST=$DIST" >> "$GITHUB_ENV"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: built-guest
-          path: ${{ env.GUEST_DIST }}/*.zip
-          if-no-files-found: error
-          retention-days: 14
-
   build-host-android:
     name: Build Host Android Bionic aarch64 (${{ inputs.recipe }})
     needs: [resolve-recipe]
-    if: ${{ inputs.build_host }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
       RECIPE_ID: ${{ inputs.recipe }}
-      PROFILE: ${{ needs.resolve-recipe.outputs.profile }}
       KIND: ${{ needs.resolve-recipe.outputs.kind }}
       DRIVER: ${{ needs.resolve-recipe.outputs.driver }}
       RELEASE_TAG: ${{ needs.resolve-recipe.outputs.release_tag }}
-      MESA_REPO: ${{ needs.resolve-recipe.outputs.mesa_repo }}
       MESA_COMMIT: ${{ needs.resolve-recipe.outputs.mesa_commit }}
-      UPSTREAM_REPO: ${{ needs.resolve-recipe.outputs.upstream_repo }}
-      UPSTREAM_REF: ${{ needs.resolve-recipe.outputs.upstream_ref }}
-      HELPER_REPO: ${{ needs.resolve-recipe.outputs.helper_repo }}
-      HELPER_REF: ${{ needs.resolve-recipe.outputs.helper_ref }}
+      HOST_PLATFORMS: ${{ needs.resolve-recipe.outputs.host_platforms }}
       ANDROID_API: ${{ needs.resolve-recipe.outputs.android_api }}
-      HARMONY42_COMPAT: ${{ needs.resolve-recipe.outputs.harmony42_compat }}
       LIB_NAME: ${{ needs.resolve-recipe.outputs.lib_name }}
     steps:
       - uses: actions/checkout@v7
@@ -307,7 +129,9 @@ jobs:
           "$RUNNER_TEMP/mesa-venv/bin/pip" install --no-cache-dir 'meson>=1.7.0' mako pyyaml packaging
           echo "$RUNNER_TEMP/mesa-venv/bin" >> "$GITHUB_PATH"
 
-      - name: Prepare Mesa tree & Android helper deps
+      # The same sources lib/gpu.nix builds the guest from: each upstream patch set's paths in order,
+      # then build.patches (build.guestPatches are for the guest only).
+      - name: Prepare the patched Mesa tree and the Android helper
         run: |
           set -euo pipefail
           WORK="$RUNNER_TEMP/host-build"
@@ -316,47 +140,36 @@ jobs:
           git -C "$WORK/mesa" remote add origin "$MESA_REPO"
           git -C "$WORK/mesa" fetch --depth=1 origin "$MESA_COMMIT"
           git -C "$WORK/mesa" checkout --detach FETCH_HEAD
+          WORK="$WORK" python3 - <<'PY'
+          import glob, json, os, subprocess
+          from pathlib import Path, PurePosixPath
 
-          if [ "$PROFILE" = "panvk-mesa27-zenithblue" ]; then
-            git clone --filter=blob:none --no-checkout --sparse "https://github.com/${UPSTREAM_REPO}.git" "$WORK/helper"
-            git -C "$WORK/helper" sparse-checkout set --no-cone \
-              '/patches/mesa-27/[0-9][0-9][0-9][0-9]-*.patch' '/meson/' '/scripts/'
-            git -C "$WORK/helper" fetch --depth=1 origin "$UPSTREAM_REF"
-            git -C "$WORK/helper" checkout --detach FETCH_HEAD
-            mapfile -t ups < <(LC_ALL=C find "$WORK/helper/patches/mesa-27" -maxdepth 1 -type f -name '[0-9][0-9][0-9][0-9]-*.patch' | LC_ALL=C sort)
-            for p in "${ups[@]}"; do
-              git -C "$WORK/mesa" apply --check "$p"
-              git -C "$WORK/mesa" apply "$p"
-            done
-          elif [ "$PROFILE" = "panvk-kirin990" ]; then
-            git clone --filter=blob:none --no-checkout --sparse "https://github.com/${UPSTREAM_REPO}.git" "$WORK/upstream"
-            git -C "$WORK/upstream" sparse-checkout set --no-cone '/patches/' '/harmony42/'
-            git -C "$WORK/upstream" fetch --depth=1 origin "$UPSTREAM_REF"
-            git -C "$WORK/upstream" checkout --detach FETCH_HEAD
-            git -C "$WORK/mesa" apply --whitespace=nowarn "$WORK/upstream/patches/base/zenithblue-jm-v7-series-on-mesa-a379b735.patch"
-            mapfile -t kpatches < <(LC_ALL=C find "$WORK/upstream/patches" -maxdepth 1 -type f -name '[0-9][0-9][0-9][0-9]-*.patch' | LC_ALL=C sort)
-            for p in "${kpatches[@]}"; do
-              git -C "$WORK/mesa" apply --whitespace=nowarn "$p"
-            done
-            if [ "$HARMONY42_COMPAT" = "1" ]; then
-              python3 "$WORK/upstream/harmony42/apply_atom72.py" "$WORK/mesa/src/panfrost/lib/kmod/kbase_kmod.c"
-              python3 "$WORK/upstream/harmony42/apply_rotation_compat.py" "$WORK/mesa/src/panfrost/vulkan/panvk_physical_device.c"
-            fi
-            git clone --filter=blob:none --no-checkout --sparse "https://github.com/${HELPER_REPO}.git" "$WORK/helper"
-            git -C "$WORK/helper" sparse-checkout set --no-cone '/meson/' '/scripts/'
-            git -C "$WORK/helper" fetch --depth=1 origin "$HELPER_REF"
-            git -C "$WORK/helper" checkout --detach FETCH_HEAD
-          fi
+          work = Path(os.environ["WORK"])
+          build = json.loads(Path(f"recipes/{os.environ['RECIPE_ID']}.json").read_text())["build"]
 
-          # Apply local recipe patches (skip Guest-only kgsl-drm-node patch for Android Host)
-          if [ "$PROFILE" != "turnip-kgsl" ]; then
-            mapfile -t lpatches < <(python3 -c 'import json,os; print("\n".join(json.load(open(f"recipes/{os.environ[\"RECIPE_ID\"]}.json"))["build"].get("localPatches", [])))')
-            for lp in "${lpatches[@]}"; do
-              [ -z "$lp" ] && continue
-              git -C "$WORK/mesa" apply --check "$GITHUB_WORKSPACE/$lp"
-              git -C "$WORK/mesa" apply "$GITHUB_WORKSPACE/$lp"
-            done
-          fi
+          def git(*args):
+              subprocess.run(["git", *map(str, args)], check=True)
+
+          def sparse_clone(url, rev, dirs, dest):
+              git("clone", "--filter=blob:none", "--no-checkout", "--sparse", url, dest)
+              git("-C", dest, "sparse-checkout", "set", *dirs)
+              git("-C", dest, "fetch", "--depth=1", "origin", rev)
+              git("-C", dest, "checkout", "--detach", "FETCH_HEAD")
+
+          for i, up in enumerate(build["upstream"]):
+              dest = work / f"upstream-{i}"
+              sparse_clone(up["url"], up["rev"], sorted({str(PurePosixPath(p).parent) for p in up["paths"]}), dest)
+              for path in up["paths"]:
+                  found = sorted(glob.glob(str(dest / path)))
+                  if not found:
+                      raise SystemExit(f"{up['url']}: no files match {path}")
+                  for patch in found:
+                      git("-C", work / "mesa", "apply", patch)
+          for patch in build["patches"]:
+              git("-C", work / "mesa", "apply", Path("patches", patch).resolve())
+          if "helper" in build:
+              sparse_clone(build["helper"]["url"], build["helper"]["rev"], ["meson", "scripts"], work / "helper")
+          PY
           echo "WORK=$WORK" >> "$GITHUB_ENV"
 
       - name: Cross-compile Host Android ICD (16 KiB PT_LOAD)
@@ -385,9 +198,8 @@ jobs:
             done
             sh "$WORK/helper/scripts/build-android-deps.sh" --api "$ANDROID_API" --ndk "$NDK_HOME" --out "$WORK/android-deps"
             EXTRA_PATH="$WORK/host-tools/bin:$NDK_BIN:$PATH"
-            if [ "$PROFILE" = "panvk-kirin990" ]; then
-              PC_LIBDIR="['$WORK/android-deps/lib/pkgconfig']"
-            else
+            PC_LIBDIR="['$WORK/android-deps/lib/pkgconfig']"
+            if [[ ",$HOST_PLATFORMS," == *,x11,* ]]; then
               sh "$WORK/helper/scripts/prepare-x11-headers.sh" "$WORK/android-deps-x11"
               PC_LIBDIR="['$WORK/android-deps/lib/pkgconfig', '$WORK/android-deps-x11/lib/pkgconfig']"
             fi
@@ -416,13 +228,9 @@ jobs:
           EOF
 
           if [ "$KIND" = "panvk" ]; then
-            PANVK_HOST_PLATFORMS="android,x11"
-            if [ "$PROFILE" = "panvk-kirin990" ]; then
-              PANVK_HOST_PLATFORMS="android"
-            fi
             PATH="$EXTRA_PATH" meson setup "$WORK/build-host" "$WORK/mesa" \
               --cross-file "$WORK/android.cross.ini" \
-              -Dbuildtype=release -Dplatforms="$PANVK_HOST_PLATFORMS" -Dandroid-stub=true -Dandroid-strict=false \
+              -Dbuildtype=release -Dplatforms="$HOST_PLATFORMS" -Dandroid-stub=true -Dandroid-strict=false \
               -Dgallium-drivers= -Dvulkan-drivers=panfrost -Dpanfrost-kmds=kbase -Dpanfrost-rust=false \
               -Dmesa-clc=system -Dprecomp-compiler=system -Dllvm=disabled -Dspirv-tools=disabled \
               -Dxlib-lease=disabled -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false \
@@ -430,7 +238,7 @@ jobs:
           else
             PATH="$EXTRA_PATH" meson setup "$WORK/build-host" "$WORK/mesa" \
               --cross-file "$WORK/android.cross.ini" \
-              -Dbuildtype=release -Dplatforms=android -Dplatform-sdk-version="${ANDROID_API}" \
+              -Dbuildtype=release -Dplatforms="$HOST_PLATFORMS" -Dplatform-sdk-version="${ANDROID_API}" \
               -Dandroid-stub=true -Dgallium-drivers= -Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl \
               -Dllvm=disabled -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false \
               -Dglx=disabled -Dgbm=disabled -Dlibunwind=disabled -Dzstd=disabled -Dvalgrind=disabled
@@ -459,17 +267,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # Records the build and builds its guest with Nix before anything is published, so a guest that does not
+  # build never reaches main.
   publish-release:
-    name: Publish the release and record it in gpu/drivers.json
-    needs: [resolve-recipe, build-guest-glibc, build-host-android]
-    if: >-
-      ${{
-        !cancelled() &&
-        needs.build-guest-glibc.result != 'failure' &&
-        needs.build-host-android.result != 'failure' &&
-        (needs.build-guest-glibc.result == 'success' || needs.build-host-android.result == 'success')
-      }}
-    runs-on: ubuntu-24.04
+    name: Build the guest, publish the release and record it in gpu/drivers.json
+    needs: [resolve-recipe, build-host-android]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 240
     permissions:
       contents: write
       actions: write
@@ -485,47 +289,57 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
+          name: built-host
           path: ${{ runner.temp }}/release-artifacts
-          merge-multiple: true
 
-      - name: Publish the release and record it
+      - uses: cachix/install-nix-action@v32
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - uses: cachix/cachix-action@v18
+        with:
+          name: ${{ env.CACHE }}
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          skipPush: true
+
+      - name: Record the build and build its guest
         run: |
           set -euo pipefail
-          ART="$RUNNER_TEMP/release-artifacts"
-          HOST_ZIP="$(find "$ART" -maxdepth 2 -name '*-host.zip' | head -n 1 || true)"
-          GUEST_ZIP="$(find "$ART" -maxdepth 2 -name '*-guest.zip' | head -n 1 || true)"
-          ASSETS=()
-          ADD_ARGS=(--recipe "$RECIPE_ID" --tag "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY")
-          if [ -n "$HOST_ZIP" ]; then
-            ASSETS+=("$HOST_ZIP")
-            ADD_ARGS+=(--host-archive "$HOST_ZIP" --host-max-min-api "$ANDROID_API")
-          fi
-          if [ -n "$GUEST_ZIP" ]; then
-            ASSETS+=("$GUEST_ZIP")
-            ADD_ARGS+=(--guest-archive "$GUEST_ZIP")
-          fi
-          [ "${#ASSETS[@]}" -gt 0 ] || { echo "ERROR: no built driver archives found" >&2; exit 1; }
+          HOST_ZIP="$(find "$RUNNER_TEMP/release-artifacts" -maxdepth 1 -name '*-host.zip')"
+          test -f "$HOST_ZIP"
+          echo "HOST_ZIP=$HOST_ZIP" >> "$GITHUB_ENV"
+          python3 scripts/drivers.py add --recipe "$RECIPE_ID" --tag "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --host-archive "$HOST_ZIP" --host-max-min-api "$ANDROID_API"
+          GUEST="$(nix build -L --no-link --print-out-paths \
+            "$GITHUB_WORKSPACE#legacyPackages.aarch64-linux.gpu.$DRIVER.\"$RELEASE_TAG\".guest")"
+          echo "GUEST=$GUEST" >> "$GITHUB_ENV"
 
-          if [ "$PUBLISH_RELEASE" != "true" ]; then
-            echo "publish_release=false; build checked."
-            exit 0
-          fi
-
+      - name: Publish the release and record it
+        if: ${{ inputs.publish_release }}
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          CACHIX_SIGNING_KEY: ${{ secrets.CACHIX_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "${ASSETS[@]}" --clobber
+            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$HOST_ZIP" --clobber
           else
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
               --title "Oronix GPU ${RECIPE_ID} ${RELEASE_TAG}" \
-              --notes "Driver build of recipe \`${RECIPE_ID}\` (driver \`${DRIVER}\`, Mesa \`${MESA_COMMIT}\`)." \
-              "${ASSETS[@]}"
+              --notes "Host driver build of recipe \`${RECIPE_ID}\` (driver \`${DRIVER}\`, Mesa \`${MESA_COMMIT}\`). The guest driver is built by Nix and served from the channel cache." \
+              "$HOST_ZIP"
           fi
+          cachix push "$CACHE" "$GUEST"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for attempt in 1 2 3; do
             git fetch -q origin main
             git reset -q --hard origin/main
-            python3 scripts/drivers.py add "${ADD_ARGS[@]}"
+            python3 scripts/drivers.py add --recipe "$RECIPE_ID" --tag "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --host-archive "$HOST_ZIP" --host-max-min-api "$ANDROID_API"
             git add drivers.json
             git commit -qm "Record GPU driver ${DRIVER} ${RELEASE_TAG}"
             if git push -q origin HEAD:main; then

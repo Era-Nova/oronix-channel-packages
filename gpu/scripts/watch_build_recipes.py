@@ -4,18 +4,19 @@
 Pure Python 3 standard library implementation (zero third-party dependencies).
 Supports offline unit testing via an injectable ``json_fetcher`` callable.
 
-For each active ``build`` recipe declaring ``build.upstreamRepo``, this script:
+For each GitHub repository in the ``build.upstream`` list of an active ``build``
+recipe, this script:
 1. Checks the latest matching upstream stable GitHub Release (using the tag
    filters of the ingest recipe that reads the same upstream repo, if any,
    or the upstream repo's default branch HEAD if no stable release exists)
-   and compares its commit against ``build.upstreamRef``.
-2. Checks ``build.trackingPr`` (when set) for merge status and release ancestry.
+   and compares its commit against the entry's ``rev``.
+2. Checks the entry's ``trackingPr`` (when set) for merge status and release ancestry.
 3. Checks upstream release Host/Guest asset availability (using the paired
-   classifier from ``scripts/ingest.py`` when available) and reports remaining
-   ``localPatches``.
+   classifier from ``scripts/ingest.py`` when available) and reports the
+   recipe's remaining ``patches`` and ``guestPatches``.
 4. Emits deterministic, idempotent issue payloads (with hidden HTML markers)
-   only when a recipe needs maintainer attention (new upstream ref ahead of
-   ``build.upstreamRef`` or ``trackingPr`` merged).
+   only when an upstream needs maintainer attention (new upstream ref ahead of
+   ``rev`` or ``trackingPr`` merged).
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
 if __package__ in (None, ""):
@@ -77,14 +78,21 @@ def make_github_json_fetcher(token: str | None = None) -> JsonFetcher:
     return _fetch
 
 
+GITHUB_PREFIX = "https://github.com/"
+
+
+def github_repo(url: str) -> str:
+    """The owner/name of a GitHub repository URL."""
+    if not url.startswith(GITHUB_PREFIX):
+        raise ValueError(f"not a GitHub repository: {url}")
+    return url.removeprefix(GITHUB_PREFIX).removesuffix(".git").strip("/")
+
+
 def _find_paired_ingest_recipe(
-    recipe: dict[str, Any],
+    upstream_repo: str,
     all_recipes: dict[str, dict[str, Any]],
 ) -> dict[str, Any] | None:
-    """The ingest recipe that reads the build recipe's upstream repo, if any."""
-    upstream_repo = str((recipe.get("build") or {}).get("upstreamRepo") or "")
-    if not upstream_repo:
-        return None
+    """The ingest recipe that reads `upstream_repo`, if any."""
     for _rid, rec in sorted(all_recipes.items()):
         if rec.get("kind") == "ingest" and str((rec.get("upstream") or {}).get("repo") or "") == upstream_repo:
             return rec
@@ -165,9 +173,9 @@ def _render_issue_payload(report: dict[str, Any]) -> tuple[str, str]:
     if pr_merged:
         parts.append(f"PR #{pr_info['number']} merged")
     summary = " & ".join(parts) if parts else f"status update ({target_ref})"
-    title = f"[Upstream Watch] {recipe_id}: {summary}"
+    title = f"[Upstream Watch] {recipe_id} ({upstream_repo}): {summary}"
 
-    recipe_marker = f"<!-- oronix-gpu-watch-recipe:{recipe_id} -->"
+    recipe_marker = report["recipe_marker"]
     event_marker = report["event_marker"]
 
     lines: list[str] = [
@@ -176,7 +184,7 @@ def _render_issue_payload(report: dict[str, Any]) -> tuple[str, str]:
         "### Upstream Status",
         "",
         f"- **Upstream repo**: `{upstream_repo}`",
-        f"- **Pinned `build.upstreamRef`**: `{pinned_ref}`",
+        f"- **Pinned `rev`**: `{pinned_ref}`",
     ]
     if source_kind == "release":
         rel_url = report.get("release_url") or f"https://github.com/{upstream_repo}/releases/tag/{target_ref}"
@@ -189,10 +197,11 @@ def _render_issue_payload(report: dict[str, Any]) -> tuple[str, str]:
         f"(ahead_by={report['ahead_by']}, behind_by={report['behind_by']})"
     )
 
-    patch_dir = report.get("upstream_patch_dir")
-    if patch_dir:
+    patch_dirs = report["upstream_patch_dirs"]
+    if patch_dirs:
         changed = report.get("changed_patch_files") or []
-        lines.append(f"- **Changed patches under `{patch_dir}`**: {len(changed)} file(s)")
+        where = ", ".join(f"`{d}`" for d in patch_dirs)
+        lines.append(f"- **Changed patches under {where}**: {len(changed)} file(s)")
         for fname in changed[:15]:
             lines.append(f"  - `{fname}`")
         if len(changed) > 15:
@@ -235,36 +244,38 @@ def _render_issue_payload(report: dict[str, Any]) -> tuple[str, str]:
             f"local patch in `recipes/{recipe_id}.json` can be retired."
         )
         step += 1
-    if assets is not None and not assets["guest"] and "guest" in report.get("targets", []):
+    if assets is not None and not assets["guest"]:
         lines.append(
             f"{step}. Upstream release still lacks a Linux glibc Guest archive; keep `{recipe_id}` "
-            f"as a `build` recipe (even if `localPatches` becomes empty) until upstream ships verified dual Host+Guest bundles."
+            f"as a `build` recipe (even if its patches become empty) until upstream ships verified dual Host+Guest bundles."
         )
         step += 1
     lines.append(
-        f"{step}. Update `build.upstreamRef` (to `{target_sha}`) and bump `build.defaultReleaseTag` "
-        f"in `recipes/{recipe_id}.json`, then trigger `gpu-build-mesa.yml` (`recipe={recipe_id}`)."
+        f"{step}. Update the `{upstream_repo}` entry of `build.upstream` (`rev` to `{target_sha}` and its `hash`) "
+        f"and bump `build.defaultReleaseTag` in `recipes/{recipe_id}.json`, then trigger `gpu-build-mesa.yml` "
+        f"(`recipe={recipe_id}`)."
     )
     lines.extend(["", recipe_marker, event_marker, ""])
     return title, "\n".join(lines)
 
 
-def evaluate_build_recipe(
+def evaluate_upstream(
     recipe: dict[str, Any],
+    upstream: dict[str, Any],
     *,
     all_recipes: dict[str, dict[str, Any]],
     json_fetcher: JsonFetcher,
 ) -> dict[str, Any]:
-    """Evaluate a single active `build` recipe against its upstream GitHub repository."""
+    """Evaluate one `build.upstream` entry of an active `build` recipe against its GitHub repository."""
     recipe_id = str(recipe["id"])
-    build = recipe.get("build") or {}
-    upstream_repo = str(build.get("upstreamRepo") or "").strip()
-    pinned_ref = str(build.get("upstreamRef") or "").strip()
-    patch_dir = str(build.get("upstreamPatchDir") or "").strip().strip("/")
-    tracking_pr_num = build.get("trackingPr")
-    local_patches = list(build.get("localPatches") or [])
+    build = recipe["build"]
+    upstream_repo = github_repo(upstream["url"])
+    pinned_ref = upstream["rev"]
+    patch_dirs = sorted({str(PurePosixPath(p).parent) for p in upstream["paths"]})
+    tracking_pr_num = upstream.get("trackingPr")
+    local_patches = build["patches"] + build["guestPatches"]
 
-    paired = _find_paired_ingest_recipe(recipe, all_recipes)
+    paired = _find_paired_ingest_recipe(upstream_repo, all_recipes)
     paired_up = (paired.get("upstream") or {}) if paired else {}
     classifier = str(paired.get("classifier") or "") if paired else None
 
@@ -309,12 +320,10 @@ def evaluate_build_recipe(
         compare_status = str(cmp_obj.get("status") or "unknown")
         ahead_by = int(cmp_obj.get("ahead_by") or 0)
         behind_by = int(cmp_obj.get("behind_by") or 0)
-        if patch_dir:
-            prefix = f"{patch_dir}/"
-            for fobj in cmp_obj.get("files") or []:
-                fname = str(fobj.get("filename") or "")
-                if fname.startswith(prefix) and fname.endswith(".patch"):
-                    changed_patch_files.append(fname)
+        for fobj in cmp_obj.get("files") or []:
+            fname = str(fobj.get("filename") or "")
+            if fname.endswith(".patch") and any(fname.startswith(f"{d}/") for d in patch_dirs):
+                changed_patch_files.append(fname)
 
     upstream_behind = compare_status in ("ahead", "diverged") and ahead_by > 0
 
@@ -365,7 +374,6 @@ def evaluate_build_recipe(
     report: dict[str, Any] = {
         "recipe_id": recipe_id,
         "driver": str(recipe.get("driver") or ""),
-        "targets": list(recipe.get("targets") or []),
         "upstream_repo": upstream_repo,
         "pinned_ref": pinned_ref,
         "source_kind": source_kind,
@@ -375,7 +383,7 @@ def evaluate_build_recipe(
         "compare_status": compare_status,
         "ahead_by": ahead_by,
         "behind_by": behind_by,
-        "upstream_patch_dir": patch_dir or None,
+        "upstream_patch_dirs": patch_dirs,
         "changed_patch_files": sorted(changed_patch_files),
         "tracking_pr": pr_info,
         "release_assets": release_assets,
@@ -384,8 +392,8 @@ def evaluate_build_recipe(
         "reasons": reasons,
         "needs_attention": needs_attention,
         "event_key": event_key,
-        "recipe_marker": f"<!-- oronix-gpu-watch-recipe:{recipe_id} -->",
-        "event_marker": f"<!-- oronix-gpu-watch:{recipe_id}:{event_key} -->",
+        "recipe_marker": f"<!-- oronix-gpu-watch-recipe:{recipe_id}:{upstream_repo} -->",
+        "event_marker": f"<!-- oronix-gpu-watch:{recipe_id}:{upstream_repo}:{event_key} -->",
     }
 
     if needs_attention:
@@ -419,16 +427,15 @@ def watch_all_build_recipes(
                 continue
         elif rec.get("lifecycle") != "active":
             continue
-        build = rec.get("build") or {}
-        if not str(build.get("upstreamRepo") or "").strip():
-            continue
-        reports.append(
-            evaluate_build_recipe(
-                rec,
-                all_recipes=all_recipes,
-                json_fetcher=json_fetcher,
+        for upstream in rec["build"]["upstream"]:
+            reports.append(
+                evaluate_upstream(
+                    rec,
+                    upstream,
+                    all_recipes=all_recipes,
+                    json_fetcher=json_fetcher,
+                )
             )
-        )
     return reports
 
 

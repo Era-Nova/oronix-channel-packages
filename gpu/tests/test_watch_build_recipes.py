@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from scripts.common import REPO_ROOT
-from scripts.watch_build_recipes import evaluate_build_recipe, main as watch_main, watch_all_build_recipes
+from scripts.watch_build_recipes import evaluate_upstream, main as watch_main, watch_all_build_recipes
 
 
 def _make_fetcher(routes: dict[str, Any]):
@@ -30,17 +30,21 @@ class WatchBuildRecipesTests(unittest.TestCase):
             "driverKind": "panvk",
             "lifecycle": "active",
             "driver": "panvk-universal",
-            "targets": ["host", "guest"],
             "build": {
-                "profile": "panvk-mesa27-zenithblue",
-                "upstreamRepo": "zenithblue-oss/panvk-kbase-android",
-                "upstreamRef": "d0de63ca18d462d42944ab7d0cccc6fb4c5551ac",
-                "upstreamPatchDir": "patches/mesa-27",
-                "localPatches": [
-                    "patches/panvk-kbase-hotfix/0176-kbase-close-imported-sync-files-mesa27.patch",
-                    "patches/panvk-kbase-hotfix/0177-kbase-import-coherent-local-non-coherent-mesa27.patch",
+                "upstream": [
+                    {
+                        "url": "https://github.com/zenithblue-oss/panvk-kbase-android",
+                        "rev": "d0de63ca18d462d42944ab7d0cccc6fb4c5551ac",
+                        "hash": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                        "paths": ["patches/mesa-27/[0-9][0-9][0-9][0-9]-*.patch"],
+                        "trackingPr": 66,
+                    }
                 ],
-                "trackingPr": 66,
+                "patches": [
+                    "panvk-kbase-hotfix/0176-kbase-close-imported-sync-files-mesa27.patch",
+                    "panvk-kbase-hotfix/0177-kbase-import-coherent-local-non-coherent-mesa27.patch",
+                ],
+                "guestPatches": [],
             },
         }
         self.panvk_zenithblue = {
@@ -62,12 +66,20 @@ class WatchBuildRecipesTests(unittest.TestCase):
             "driverKind": "panvk",
             "lifecycle": "active",
             "driver": "panvk-kirin990",
-            "targets": ["host", "guest"],
             "build": {
-                "profile": "panvk-kirin990",
-                "upstreamRepo": "soulexit/panvk-kirin990",
-                "upstreamRef": "c754a04b12dbe1ba50f825192ed6a70746cd888f",
-                "localPatches": [],
+                "upstream": [
+                    {
+                        "url": "https://github.com/soulexit/panvk-kirin990",
+                        "rev": "c754a04b12dbe1ba50f825192ed6a70746cd888f",
+                        "hash": "sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                        "paths": [
+                            "patches/base/zenithblue-jm-v7-series-on-mesa-a379b735.patch",
+                            "patches/[0-9][0-9][0-9][0-9]-*.patch",
+                        ],
+                    }
+                ],
+                "patches": [],
+                "guestPatches": [],
             },
         }
         self.all_recipes = {
@@ -109,8 +121,9 @@ class WatchBuildRecipesTests(unittest.TestCase):
                 },
             }
         )
-        res = evaluate_build_recipe(
+        res = evaluate_upstream(
             self.panvk_hotfix,
+            self.panvk_hotfix["build"]["upstream"][0],
             all_recipes=self.all_recipes,
             json_fetcher=fetcher,
         )
@@ -154,8 +167,9 @@ class WatchBuildRecipesTests(unittest.TestCase):
                 },
             }
         )
-        res = evaluate_build_recipe(
+        res = evaluate_upstream(
             self.panvk_hotfix,
+            self.panvk_hotfix["build"]["upstream"][0],
             all_recipes=self.all_recipes,
             json_fetcher=fetcher,
         )
@@ -163,7 +177,7 @@ class WatchBuildRecipesTests(unittest.TestCase):
         self.assertEqual(res["reasons"], ["upstream_behind"])
         self.assertEqual(res["changed_patch_files"], ["patches/mesa-27/0072-panvk-csf-fix.patch"])
         self.assertIn("panvk-kbase-v27.0.1", res["issue_title"])
-        self.assertIn("<!-- oronix-gpu-watch:panvk-kbase-hotfix:panvk-kbase-v27.0.1:pr66-open -->", res["issue_body"])
+        self.assertIn("<!-- oronix-gpu-watch:panvk-kbase-hotfix:zenithblue-oss/panvk-kbase-android:panvk-kbase-v27.0.1:pr66-open -->", res["issue_body"])
         self.assertIn("still lacks a Linux glibc Guest archive", res["issue_body"])
 
     def test_tracking_pr_merged_triggers_attention_with_ancestry(self) -> None:
@@ -201,8 +215,9 @@ class WatchBuildRecipesTests(unittest.TestCase):
                 f"{base}/compare/{pr_sha}...{new_sha}": {"status": "ahead", "ahead_by": 2, "behind_by": 0},
             }
         )
-        res = evaluate_build_recipe(
+        res = evaluate_upstream(
             self.panvk_hotfix,
+            self.panvk_hotfix["build"]["upstream"][0],
             all_recipes=self.all_recipes,
             json_fetcher=fetcher,
         )
@@ -226,8 +241,9 @@ class WatchBuildRecipesTests(unittest.TestCase):
                 f"{base}/commits/main": {"sha": pinned},
             }
         )
-        res = evaluate_build_recipe(
+        res = evaluate_upstream(
             self.panvk_kirin990,
+            self.panvk_kirin990["build"]["upstream"][0],
             all_recipes=self.all_recipes,
             json_fetcher=fetcher,
         )
@@ -238,8 +254,8 @@ class WatchBuildRecipesTests(unittest.TestCase):
     def test_watch_all_uses_live_repo_active_build_recipes_only(self) -> None:
         zb_base = "https://api.github.com/repos/zenithblue-oss/panvk-kbase-android"
         k9_base = "https://api.github.com/repos/soulexit/panvk-kirin990"
-        panvk_sha = json.loads((REPO_ROOT / "recipes/panvk-kbase-hotfix.json").read_text())["build"]["upstreamRef"]
-        k9_sha = json.loads((REPO_ROOT / "recipes/panvk-kirin990.json").read_text())["build"]["upstreamRef"]
+        panvk_sha = json.loads((REPO_ROOT / "recipes/panvk-kbase-hotfix.json").read_text())["build"]["upstream"][0]["rev"]
+        k9_sha = json.loads((REPO_ROOT / "recipes/panvk-kirin990.json").read_text())["build"]["upstream"][0]["rev"]
         fetcher = _make_fetcher(
             {
                 f"{zb_base}/releases?per_page=20": [

@@ -58,7 +58,7 @@ bases.cli.{runtime,config}
 bases.desktop.{runtime,config,fonts-conf,opengl-driver}
 packages.<name>          Oronix packages, and the nixpkgs packages templates install
 gpu.<driver>.<version>.{host,guest}   GPU driver builds (see below)
-gpu-sources              the source archives the GPU drivers are built from
+gpu-sources              the sources the GPU drivers are built from
 ```
 
 `packages.wm-niri` is built from `wm/oronix-wm-niri` of the Oronix release pinned in `flake.lock`;
@@ -73,9 +73,12 @@ The root is input-addressed, so a client accepts it only with the channel signat
 probes the GPU, offers the first matching driver that has a host build for the host side and
 likewise for the guest side, and lets the user choose any other. A GPU no driver matches has none.
 
-`gpu/drivers.json` holds the versions of each driver, newest first, at most three. A version names
-the source archive of each side by `url` and `sha256` and the library inside it by `path`;
-`lib/gpu.nix` builds it into a store path served from the channel cache:
+`gpu/drivers.json` holds the versions of each driver, newest first, at most three. A side taken from
+a release names its source archive by `url` and `sha256` and the library inside it by `path`. A guest
+side built from a `build` recipe names its sources instead: the Mesa commit (`mesa`), the upstream
+patch sets (`upstream`, each a repository `rev` and the patch `paths` applied in order) and the files
+under `gpu/patches` (`patches`). `lib/gpu.nix` builds each side into a store path served from the
+channel cache:
 
 ```
 host    <out>/lib/<library>                Android library the compositor loads
@@ -83,8 +86,9 @@ guest   <out>/share/vulkan/icd.d/<icd>     Vulkan ICD manifest naming <out>/lib/
 ```
 
 `<library>` and `<icd>` come from the kind (`gpu/kinds.json`). The guest library is linked against
-the channel's nixpkgs, so its dependencies and glibc are its own closure. `gpu-sources` holds the
-source archives, so the cache can rebuild a driver after its upstream release is gone. In
+the channel's nixpkgs, so its dependencies and glibc are its own closure; a guest built from sources
+is nixpkgs' Mesa with only that Vulkan driver. `gpu-sources` holds the source archives, Mesa trees
+and patch sets, so the cache can rebuild a driver after its upstream release or repository is gone. In
 `gpu.json` each driver carries its `versions`, each with `version`, `date`, `vulkanApiVersion` and
 the store paths of the sides it provides (`host` also carries `minApi`).
 
@@ -97,10 +101,13 @@ Each file in `gpu/recipes/` names where a driver's builds come from:
   drivers, checks the library in each (16 KiB `PT_LOAD` alignment, allowed host `DT_NEEDED`, symbol
   versions, entry points, `.rodata` markers) and records the upstream asset in `drivers.json`. A tag
   that fails the checks is reported in the run and tried again the next day.
-- `build` recipes are Mesa builds from a pinned commit and patches, run by hand with
-  [GPU build Mesa driver](.github/workflows/gpu-build-mesa.yml), which publishes the archives as a
-  release of this repository and records them the same way. The ingest run also opens an issue when
-  a build recipe's upstream moves.
+- `build` recipes are Mesa builds from a pinned commit (`mesaCommit`, `mesaHash`), upstream patch
+  sets (`upstream`) and `gpu/patches` files (`patches` for both sides, `guestPatches` for the guest).
+  [GPU build Mesa driver](.github/workflows/gpu-build-mesa.yml), run by hand, builds the host
+  library with the NDK, records the version with its guest sources, builds the guest with Nix, and
+  only then publishes the host archive as a release of this repository and commits the version.
+  The hashes are Nix SRI hashes, set when a commit or `rev` changes (the `got:` line of a failed
+  build gives the new one). The ingest run also opens an issue when a build recipe's upstream moves.
 
 Both commit `drivers.json` to `main` and start the publish workflow.
 [GPU checks](.github/workflows/gpu-check.yml) runs the tool tests.

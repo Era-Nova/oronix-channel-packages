@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Read and write gpu/drivers.json, the driver versions lib/gpu.nix builds.
 
-Each driver id (see gpu.nix) maps to its versions, newest first, at most KEEP_VERSIONS. A version names
-the source archive of each side it provides by url and sha256 and the library inside it by path;
-`describe_side` checks that library before it is recorded. `add` records the archives of a Mesa build.
+Each driver id (see gpu.nix) maps to its versions, newest first, at most KEEP_VERSIONS. A host side, and
+a guest side taken from a release, name their source archive by url and sha256 and the library inside it
+by path; `describe_side` checks that library before it is recorded. A guest side built by lib/gpu.nix
+names the sources it is built from instead: the Mesa commit, the upstream patch sets and the files under
+gpu/patches, copied from the build recipe so each version keeps building from its own sources.
+`add` records a build recipe's host archive with its guest sources.
 """
 
 from __future__ import annotations
@@ -114,6 +117,19 @@ def describe_side(
     return entry
 
 
+def mesa_guest(root: Path, build: dict[str, Any]) -> dict[str, Any]:
+    """The guest side lib/gpu.nix builds from a build recipe's Mesa commit and patches."""
+    patches = build["patches"] + build["guestPatches"]
+    missing = [p for p in patches if not (root / "patches" / p).is_file()]
+    if missing:
+        raise ValueError(f"no such files under gpu/patches: {missing}")
+    return {
+        "mesa": {"rev": build["mesaCommit"], "hash": build["mesaHash"]},
+        "upstream": [{k: up[k] for k in ("url", "rev", "hash", "paths")} for up in build["upstream"]],
+        "patches": patches,
+    }
+
+
 def make_entry(
     *,
     version: str,
@@ -141,34 +157,28 @@ def make_entry(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Record the archives of a driver build in gpu/drivers.json.")
+    parser = argparse.ArgumentParser(description="Record a driver build in gpu/drivers.json.")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    add = sub.add_parser("add", help="Record the release archives of a build recipe as a version of its driver")
+    add = sub.add_parser(
+        "add", help="Record a build recipe's host archive and guest sources as a version of its driver"
+    )
     add.add_argument("--root", type=Path, default=REPO_ROOT)
     add.add_argument("--recipe", required=True)
     add.add_argument("--tag", required=True)
-    add.add_argument("--repo", required=True, help="Repository whose release `--tag` holds the archives")
-    add.add_argument("--host-archive", type=Path, default=None)
-    add.add_argument("--guest-archive", type=Path, default=None)
+    add.add_argument("--repo", required=True, help="Repository whose release `--tag` holds the host archive")
+    add.add_argument("--host-archive", type=Path, required=True)
     add.add_argument("--host-max-min-api", type=int, default=None)
     args = parser.parse_args(argv)
 
     recipe = load_json(args.root / "recipes" / f"{args.recipe}.json")
     library = load_json(args.root / "kinds.json")[recipe["driverKind"]]["library"]
-    sides: dict[str, dict[str, Any]] = {}
-    vk_api = ""
-    for side, archive in (("host", args.host_archive), ("guest", args.guest_archive)):
-        if archive is None:
-            continue
-        extra = {"host_max_min_api": args.host_max_min_api} if side == "host" else {}
-        sides[side] = describe_side(
-            archive,
-            pick_library(archive, library),
-            side,
-            release_url(args.repo, args.tag, archive.name),
-            **extra,
-        )
-        vk_api = vk_api or vulkan_api_version(archive)
+    host = describe_side(
+        args.host_archive,
+        pick_library(args.host_archive, library),
+        "host",
+        release_url(args.repo, args.tag, args.host_archive.name),
+        host_max_min_api=args.host_max_min_api,
+    )
 
     drivers = load(args.root)
     put(
@@ -178,9 +188,9 @@ def main(argv: list[str] | None = None) -> int:
             version=args.tag,
             date=utc_today(),
             recipe=args.recipe,
-            vulkan_api_version=vk_api,
-            host=sides.get("host"),
-            guest=sides.get("guest"),
+            vulkan_api_version=vulkan_api_version(args.host_archive),
+            host=host,
+            guest=mesa_guest(args.root, recipe["build"]),
         ),
     )
     save(args.root, drivers)
