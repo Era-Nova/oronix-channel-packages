@@ -24,22 +24,12 @@ def _make_fetcher(routes: dict[str, Any]):
 
 class WatchBuildRecipesTests(unittest.TestCase):
     def setUp(self) -> None:
-        self.lines = {
-            "panvk/universal": {
-                "activeRecipe": "panvk-kbase-hotfix",
-                "fallbackRecipes": ["panvk-zenithblue"],
-            },
-            "panvk/kirin990": {
-                "activeRecipe": "panvk-kirin990",
-                "fallbackRecipes": [],
-            },
-        }
         self.panvk_hotfix = {
             "id": "panvk-kbase-hotfix",
             "kind": "build",
-            "family": "panvk",
+            "driverKind": "panvk",
             "lifecycle": "active",
-            "line": "panvk/universal",
+            "driver": "panvk-universal",
             "targets": ["host", "guest"],
             "build": {
                 "profile": "panvk-mesa27-zenithblue",
@@ -56,7 +46,7 @@ class WatchBuildRecipesTests(unittest.TestCase):
         self.panvk_zenithblue = {
             "id": "panvk-zenithblue",
             "kind": "ingest",
-            "family": "panvk",
+            "driverKind": "panvk",
             "lifecycle": "manual",
             "classifier": "panvk-zenithblue",
             "upstream": {
@@ -69,9 +59,9 @@ class WatchBuildRecipesTests(unittest.TestCase):
         self.panvk_kirin990 = {
             "id": "panvk-kirin990",
             "kind": "build",
-            "family": "panvk",
+            "driverKind": "panvk",
             "lifecycle": "active",
-            "line": "panvk/kirin990",
+            "driver": "panvk-kirin990",
             "targets": ["host", "guest"],
             "build": {
                 "profile": "panvk-kirin990",
@@ -121,7 +111,6 @@ class WatchBuildRecipesTests(unittest.TestCase):
         )
         res = evaluate_build_recipe(
             self.panvk_hotfix,
-            lines=self.lines,
             all_recipes=self.all_recipes,
             json_fetcher=fetcher,
         )
@@ -167,7 +156,6 @@ class WatchBuildRecipesTests(unittest.TestCase):
         )
         res = evaluate_build_recipe(
             self.panvk_hotfix,
-            lines=self.lines,
             all_recipes=self.all_recipes,
             json_fetcher=fetcher,
         )
@@ -215,7 +203,6 @@ class WatchBuildRecipesTests(unittest.TestCase):
         )
         res = evaluate_build_recipe(
             self.panvk_hotfix,
-            lines=self.lines,
             all_recipes=self.all_recipes,
             json_fetcher=fetcher,
         )
@@ -241,7 +228,6 @@ class WatchBuildRecipesTests(unittest.TestCase):
         )
         res = evaluate_build_recipe(
             self.panvk_kirin990,
-            lines=self.lines,
             all_recipes=self.all_recipes,
             json_fetcher=fetcher,
         )

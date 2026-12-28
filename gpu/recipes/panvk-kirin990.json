@@ -1,11 +1,10 @@
 {
   "id": "panvk-kirin990",
   "kind": "build",
-  "family": "panvk",
+  "driverKind": "panvk",
   "lifecycle": "active",
-  "license": "MIT",
   "description": "Huawei Kirin 990 / Mali-G76 Bifrost v7 PanVK kbase dual build from soulexit/panvk-kirin990 MIT patchset (32B MEM_IMPORT, 72B HarmonyOS 4.2 JM atom fallback, glibc no-warmup).",
-  "line": "panvk/kirin990",
+  "driver": "panvk-kirin990",
   "targets": [
     "host",
     "guest"

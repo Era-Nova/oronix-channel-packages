@@ -27,4 +27,4 @@ Fixes Mali `GPU_SHAREABILITY_FAULT` (CSF `exception 0x88` → `zink: DEVICE LOST
 
 ## Retirement Criteria
 
-Switch `gpu/lines.json` `panvk/universal.activeRecipe` back to `panvk-zenithblue` only after upstream merges **both** PR #66 (`sync_file` FD leak) **and** the non-IO-coherent `kbase_kmod_import_dmabuf()` `BASE_MEM_COHERENT_LOCAL` fix into `patches/mesa-27/` and publishes verified dual Host (16 KiB) + Guest glibc artifacts.
+Set [`panvk-zenithblue`](../../recipes/panvk-zenithblue.json) `lifecycle` to `active` and this recipe's to `manual` only after upstream merges **both** PR #66 (`sync_file` FD leak) **and** the non-IO-coherent `kbase_kmod_import_dmabuf()` `BASE_MEM_COHERENT_LOCAL` fix into `patches/mesa-27/` and publishes verified dual Host (16 KiB) + Guest glibc artifacts.
