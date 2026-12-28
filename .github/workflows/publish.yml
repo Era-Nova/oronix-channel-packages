@@ -73,7 +73,7 @@ jobs:
         run: |
           set -euo pipefail
           cachix push "$CACHE" "$CHANNEL" $(xargs nix path-info < "$RUNNER_TEMP/attrs")
-          xargs nix-store -qR < "$RUNNER_TEMP/drvs" | grep '\.drv$' | cachix push "$CACHE"
+          xargs nix-store -qR < "$RUNNER_TEMP/drvs" | cachix push "$CACHE"
 
       # Fetches the channel the way a client does before the pointer advertises it.
       - name: Client fetch
