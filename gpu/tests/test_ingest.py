@@ -3,20 +3,19 @@
 
 from __future__ import annotations
 
+import io
+import json
+import tarfile
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest import mock
 
-from scripts.common import REPO_ROOT, dump_json, load_json, write_deterministic_zip
+from scripts.common import REPO_ROOT, load_json, sha256_file
 from scripts import drivers as drivers_json
-from scripts.ingest import (
-    classify_asset,
-    ingest_recipe,
-    make_github_release_tag,
-    make_pack_id,
-)
-from tests.elf_builder import write_valid_host_so
+from scripts.ingest import classify_asset, ingest_recipe
+from tests.elf_builder import write_valid_guest_so, write_valid_host_so
 
 
 class IngestTests(unittest.TestCase):
@@ -54,22 +53,51 @@ class IngestTests(unittest.TestCase):
             classify_asset("panvk-zenithblue", "Mesa-PanVK-Winlator-cmod-adrenotools.zip", "v27.0.0")
         )
 
-    def test_put_replaces_a_version_and_keeps_newest_first(self) -> None:
+    def test_put_replaces_a_version_and_keeps_the_newest(self) -> None:
         drivers: dict = {}
-        old = drivers_json.make_entry(version="v1", date="2026-01-01", recipe="r", vulkan_api_version="1.4.0")
-        new = drivers_json.make_entry(version="v2", date="2026-02-01", recipe="r", vulkan_api_version="1.4.0")
-        drivers_json.put(drivers, "turnip/standard", old)
-        drivers_json.put(drivers, "turnip/standard", new)
-        self.assertEqual([v["version"] for v in drivers["turnip/standard"]], ["v2", "v1"])
-        rebuilt = dict(old, vulkanApiVersion="1.4.1")
-        drivers_json.put(drivers, "turnip/standard", rebuilt)
-        self.assertEqual(len(drivers["turnip/standard"]), 2)
-        self.assertEqual(drivers["turnip/standard"][1]["vulkanApiVersion"], "1.4.1")
-        self.assertTrue(drivers_json.has_version(drivers, "turnip/standard", "v1"))
 
-    def test_id_and_tag_helpers(self) -> None:
-        self.assertEqual(make_pack_id("panvk/kirin990", "v1.0.004-oronix.1"), "panvk-kirin990-v1.0.004-oronix.1")
-        self.assertEqual(make_github_release_tag("turnip-banner", "v27.0.0-r2"), "turnip-banner-v27.0.0-r2")
+        def entry(version: str, date: str, api: str = "1.4.0") -> dict:
+            return drivers_json.make_entry(
+                version=version, date=date, recipe="r", vulkan_api_version=api, host={"url": "u"}
+            )
+
+        for i in range(1, 5):
+            drivers_json.put(drivers, "turnip-standard", entry(f"v{i}", f"2026-0{i}-01"))
+        self.assertEqual([v["version"] for v in drivers["turnip-standard"]], ["v4", "v3", "v2"])
+        drivers_json.put(drivers, "turnip-standard", entry("v3", "2026-03-01", "1.4.1"))
+        self.assertEqual(len(drivers["turnip-standard"]), 3)
+        self.assertEqual(drivers["turnip-standard"][1]["vulkanApiVersion"], "1.4.1")
+        self.assertTrue(drivers_json.has_version(drivers, "turnip-standard", "v2"))
+        drivers_json.put(drivers, "turnip-standard", entry("v0", "2025-12-01"))
+        self.assertFalse(drivers_json.has_version(drivers, "turnip-standard", "v0"))
+
+    def test_pick_library_in_zip_and_tar(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            adrenotools = tmp_dir / "a.zip"
+            with zipfile.ZipFile(adrenotools, "w") as zf:
+                zf.writestr("meta.json", json.dumps({"libraryName": "vulkan.ad07xx.so"}))
+                zf.writestr("vulkan.ad07xx.so", b"x")
+                zf.writestr("libfoo.so", b"x")
+            self.assertEqual(drivers_json.pick_library(adrenotools, "libvulkan_freedreno.so"), "vulkan.ad07xx.so")
+
+            deb = tmp_dir / "mesa.tar.gz"
+            with tarfile.open(deb, "w:gz") as tf:
+                for name in ("./usr/lib/aarch64-linux-gnu/libvulkan_freedreno.so", "./usr/lib/aarch64-linux-gnu/libEGL_mesa.so"):
+                    info = tarfile.TarInfo(name)
+                    info.size = 1
+                    tf.addfile(info, io.BytesIO(b"x"))
+            self.assertEqual(
+                drivers_json.pick_library(deb, "libvulkan_freedreno.so"),
+                "usr/lib/aarch64-linux-gnu/libvulkan_freedreno.so",
+            )
+
+            ambiguous = tmp_dir / "b.zip"
+            with zipfile.ZipFile(ambiguous, "w") as zf:
+                zf.writestr("one.so", b"x")
+                zf.writestr("two.so", b"x")
+            with self.assertRaises(ValueError):
+                drivers_json.pick_library(ambiguous, "libvulkan_freedreno.so")
 
     def test_classify_mesa_android_container_guest(self) -> None:
         self.assertEqual(
@@ -166,69 +194,60 @@ class IngestTests(unittest.TestCase):
         ):
             self.assertIsNone(classify_asset("adrenotools-host-only", ignored, "v4.0.1"))
 
-    def test_unmatched_releases_do_not_consume_max_mirrored_slots(self) -> None:
-        families = load_json(REPO_ROOT / "families.json")
-        recipe = dict(load_json(REPO_ROOT / "recipes/turnip-peanuts.json"))
-        recipe["upstream"] = dict(recipe["upstream"], maxMirroredReleases=1)
+    def test_records_upstream_assets_and_skips_tags_without_driver_assets(self) -> None:
+        recipe = load_json(REPO_ROOT / "recipes/turnip-banner.json")
+        tag = "v27.0.0-20261225-r2"
+        host_url = f"https://example.invalid/Turnip-{tag}.zip"
+        guest_url = f"https://example.invalid/Turnip-{tag}-Linux.zip"
         fake_releases = [
-            {"tag_name": "P2-empty", "draft": False, "prerelease": False, "published_at": "2026-12-20T00:00:00Z", "assets": []},
-            {"tag_name": "P1-empty", "draft": False, "prerelease": False, "published_at": "2026-12-19T00:00:00Z", "assets": []},
+            {"tag_name": "v27.0.1-empty", "draft": False, "prerelease": False, "assets": []},
             {
-                "tag_name": "P1-Fix",
+                "tag_name": tag,
                 "draft": False,
                 "prerelease": False,
                 "published_at": "2026-12-18T00:00:00Z",
                 "assets": [
-                    {
-                        "name": "Turnip_A6xx_A7xx_P1-Fix.zip",
-                        "browser_download_url": "https://example.invalid/Turnip_A6xx_A7xx_P1-Fix.zip",
-                    }
+                    {"name": f"Turnip-{tag}.zip", "browser_download_url": host_url},
+                    {"name": f"Turnip-{tag}-Linux.zip", "browser_download_url": guest_url},
                 ],
             },
         ]
         drivers: dict = {}
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)
-            host_so = write_valid_host_so(
-                tmp_dir / "vulkan.ad0xxx.so",
-                rodata=b"Turnip Adreno\x00/dev/kgsl-3d0\x00",
-            )
-            fake_zip = tmp_dir / "Turnip_A6xx_A7xx_P1-Fix.zip"
-            write_deterministic_zip(
-                fake_zip,
-                {
-                    "vulkan.ad0xxx.so": host_so.read_bytes(),
-                    "meta.json": dump_json(
-                        {
-                            "schemaVersion": 1,
-                            "name": "Turnip_A6xx_A7xx_P1-Fix",
-                            "driverVersion": "Vulkan 1.4.367",
-                            "minApi": 30,
-                            "libraryName": "vulkan.ad0xxx.so",
-                        }
-                    ).encode("utf-8"),
-                },
-            )
+            host_zip = tmp_dir / "host.zip"
+            with zipfile.ZipFile(host_zip, "w") as zf:
+                zf.writestr("meta.json", json.dumps({"libraryName": "vulkan.ad07xx.so", "driverVersion": "Vulkan 1.4.367"}))
+                zf.write(write_valid_host_so(tmp_dir / "h.so"), "vulkan.ad07xx.so")
+            guest_zip = tmp_dir / "guest.zip"
+            with zipfile.ZipFile(guest_zip, "w") as zf:
+                zf.write(write_valid_guest_so(tmp_dir / "g.so"), "lib/libvulkan_freedreno.so")
+            archives = {host_url: host_zip, guest_url: guest_zip}
 
-            def fake_download(_url: str, dest: Path, **_kwargs) -> Path:
-                dest.write_bytes(fake_zip.read_bytes())
+            def fake_download(url: str, dest: Path, **_kwargs) -> Path:
+                dest.write_bytes(archives[url].read_bytes())
                 return dest
 
             with (
                 mock.patch("scripts.ingest._github_api_json", return_value=fake_releases),
-                mock.patch("scripts.ingest._download_file", side_effect=fake_download) as dl_mock,
+                mock.patch("scripts.ingest._download_file", side_effect=fake_download),
             ):
-                added, warns = ingest_recipe(recipe, families, drivers, dry_run=False)
-                self.assertEqual(warns, [])
-                self.assertEqual(added, 1)
-                self.assertEqual(dl_mock.call_count, 1)
-                [entry] = drivers["turnip/peanuts"]
-                self.assertEqual(entry["version"], "P1-Fix")
-                self.assertEqual(entry["recipe"], "turnip-peanuts")
-                self.assertEqual(entry["host"]["minApi"], 28)
-                self.assertTrue(entry["host"]["url"].startswith(
-                    "https://github.com/Era-Nova/oronix-channel-packages/releases/download/turnip-peanuts-P1-Fix/"
-                ))
+                added, warns = ingest_recipe(recipe, drivers, library="libvulkan_freedreno.so")
+
+            self.assertEqual(warns, [])
+            self.assertEqual(added, 1)
+            [entry] = drivers["turnip-standard"]
+            self.assertEqual(entry["version"], tag)
+            self.assertEqual(entry["date"], "2026-12-18")
+            self.assertEqual(entry["vulkanApiVersion"], "1.4.367")
+            self.assertEqual(
+                entry["host"],
+                {"url": host_url, "sha256": sha256_file(host_zip), "path": "vulkan.ad07xx.so", "minApi": 28},
+            )
+            self.assertEqual(
+                entry["guest"],
+                {"url": guest_url, "sha256": sha256_file(guest_zip), "path": "lib/libvulkan_freedreno.so"},
+            )
 
 
 if __name__ == "__main__":

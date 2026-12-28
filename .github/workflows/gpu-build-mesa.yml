@@ -17,17 +17,17 @@ on:
         required: false
         default: ""
       build_guest:
-        description: "Build the Guest Linux glibc aarch64 driver ZIP"
+        description: "Build the Guest Linux glibc aarch64 driver"
         type: boolean
         required: true
         default: true
       build_host:
-        description: "Build the Host Android Bionic aarch64 (API 29, 16 KiB) driver ZIP"
+        description: "Build the Host Android Bionic aarch64 (API 29, 16 KiB) driver"
         type: boolean
         required: true
         default: true
       publish_release:
-        description: "Publish the verified driver ZIPs as a release and record them in gpu/drivers.json"
+        description: "Publish the checked driver archives as a release and record them in gpu/drivers.json"
         type: boolean
         required: true
         default: true
@@ -49,9 +49,8 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       profile: ${{ steps.load.outputs.profile }}
-      family: ${{ steps.load.outputs.family }}
-      line: ${{ steps.load.outputs.line }}
-      license: ${{ steps.load.outputs.license }}
+      kind: ${{ steps.load.outputs.kind }}
+      driver: ${{ steps.load.outputs.driver }}
       release_tag: ${{ steps.load.outputs.release_tag }}
       mesa_repo: ${{ steps.load.outputs.mesa_repo }}
       mesa_commit: ${{ steps.load.outputs.mesa_commit }}
@@ -61,8 +60,7 @@ jobs:
       helper_ref: ${{ steps.load.outputs.helper_ref }}
       android_api: ${{ steps.load.outputs.android_api }}
       harmony42_compat: ${{ steps.load.outputs.harmony42_compat }}
-      guest_lib_name: ${{ steps.load.outputs.guest_lib_name }}
-      host_lib_name: ${{ steps.load.outputs.host_lib_name }}
+      lib_name: ${{ steps.load.outputs.lib_name }}
     steps:
       - uses: actions/checkout@v7
       - id: load
@@ -75,16 +73,14 @@ jobs:
           from pathlib import Path
 
           rec = json.loads(Path(f"recipes/{os.environ['RECIPE_ID']}.json").read_text())
-          fams = json.loads(Path("families.json").read_text())
+          kinds = json.loads(Path("kinds.json").read_text())
           assert rec["kind"] == "build", f"Recipe {rec['id']} is not a build recipe"
           bld = rec["build"]
-          fam = fams[rec["family"]]
           tag = os.environ["TAG_OVERRIDE"].strip() or bld["defaultReleaseTag"]
           out = {
               "profile": bld["profile"],
-              "family": rec["family"],
-              "line": rec["line"],
-              "license": rec.get("license", "MIT"),
+              "kind": rec["driverKind"],
+              "driver": rec["driver"],
               "release_tag": tag,
               "mesa_repo": bld["mesaRepo"],
               "mesa_commit": bld["mesaCommit"],
@@ -94,8 +90,7 @@ jobs:
               "helper_ref": bld.get("helperRef", ""),
               "android_api": str(bld.get("androidApi", 29)),
               "harmony42_compat": "1" if bld.get("harmony42Compat") else "0",
-              "guest_lib_name": fam["guestLibName"],
-              "host_lib_name": f"{fam['hostLibPrefix']}.so",
+              "lib_name": kinds[rec["driverKind"]]["library"],
           }
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
               for k, v in out.items():
@@ -112,20 +107,19 @@ jobs:
     env:
       RECIPE_ID: ${{ inputs.recipe }}
       PROFILE: ${{ needs.resolve-recipe.outputs.profile }}
-      FAMILY: ${{ needs.resolve-recipe.outputs.family }}
-      LINE: ${{ needs.resolve-recipe.outputs.line }}
-      LICENSE_SPDX: ${{ needs.resolve-recipe.outputs.license }}
+      KIND: ${{ needs.resolve-recipe.outputs.kind }}
+      DRIVER: ${{ needs.resolve-recipe.outputs.driver }}
       RELEASE_TAG: ${{ needs.resolve-recipe.outputs.release_tag }}
       MESA_REPO: ${{ needs.resolve-recipe.outputs.mesa_repo }}
       MESA_COMMIT: ${{ needs.resolve-recipe.outputs.mesa_commit }}
       UPSTREAM_REPO: ${{ needs.resolve-recipe.outputs.upstream_repo }}
       UPSTREAM_REF: ${{ needs.resolve-recipe.outputs.upstream_ref }}
       HARMONY42_COMPAT: ${{ needs.resolve-recipe.outputs.harmony42_compat }}
-      GUEST_LIB_NAME: ${{ needs.resolve-recipe.outputs.guest_lib_name }}
+      LIB_NAME: ${{ needs.resolve-recipe.outputs.lib_name }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install native ARM64 Mesa dependencies & patchelf 0.18.0
+      - name: Install native ARM64 Mesa dependencies
         run: |
           set -euo pipefail
           sudo apt-get update
@@ -138,21 +132,13 @@ jobs:
             python3-packaging python3-pip python3-venv python3-yaml
             spirv-headers unzip wayland-protocols zip zlib1g-dev libzstd-dev
           )
-          if [ "$FAMILY" = "panvk" ]; then
+          if [ "$KIND" = "panvk" ]; then
             PKGS+=(
               libclang-18-dev libclang-common-18-dev libclang-cpp18-dev
               libclc-18-dev libllvmspirvlib-18-dev llvm-18-dev spirv-tools
             )
           fi
           sudo apt-get install -y --no-install-recommends "${PKGS[@]}"
-
-          # Install patchelf 0.18.0 for clean 64 KiB page-size preservation
-          curl -fsSL "https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0-aarch64.tar.gz" \
-            -o "$RUNNER_TEMP/patchelf.tar.gz"
-          mkdir -p "$RUNNER_TEMP/patchelf"
-          tar -xzf "$RUNNER_TEMP/patchelf.tar.gz" -C "$RUNNER_TEMP/patchelf"
-          echo "$RUNNER_TEMP/patchelf/bin" >> "$GITHUB_PATH"
-          "$RUNNER_TEMP/patchelf/bin/patchelf" --version
 
           python3 -m venv "$RUNNER_TEMP/mesa-venv"
           "$RUNNER_TEMP/mesa-venv/bin/pip" install --no-cache-dir 'meson>=1.7.0' mako pyyaml packaging
@@ -214,7 +200,7 @@ jobs:
           llvm-config = '/usr/bin/llvm-config-18'
           EOF
 
-          if [ "$FAMILY" = "panvk" ]; then
+          if [ "$KIND" = "panvk" ]; then
             meson setup "$WORK/host-tools" "$WORK/mesa" --native-file "$WORK/native.ini" \
               -Dbuildtype=release -Dgallium-drivers= -Dvulkan-drivers=panfrost -Dpanfrost-kmds=kbase \
               -Dpanfrost-rust=false -Dplatforms= -Dglx=disabled -Degl=disabled -Dgbm=disabled \
@@ -246,39 +232,16 @@ jobs:
           fi
           ninja -j"$(nproc)" -C "$WORK/build-guest"
 
-      - name: Repack into a driver ZIP and run the ELF64 checks and RTLD_NOW smoke test
+      - name: Check the library and pack it with its ICD manifest
         run: |
           set -euo pipefail
-          SO="$(find "$WORK/build-guest" -type f -name "$GUEST_LIB_NAME" | head -n 1)"
+          SO="$(find "$WORK/build-guest" -type f -name "$LIB_NAME" | head -n 1)"
           test -f "$SO"
+          python3 scripts/verify_driver.py "$SO" --mode guest --recipe "$RECIPE_ID" --rtld-now
           DIST="$WORK/dist"
           mkdir -p "$DIST"
-          PACK_ID="$(python3 -c 'import os; from scripts.ingest import make_pack_id; print(make_pack_id(os.environ["LINE"], os.environ["RELEASE_TAG"]))')"
-          OUT_ZIP="$DIST/${PACK_ID}-guest.zip"
-
-          REQ_ARGS=()
-          FORB_ARGS=()
-          while IFS= read -r m; do [ -n "$m" ] && REQ_ARGS+=(--require-rodata "$m"); done < <(
-            python3 -c 'import json,os; print("\n".join(json.load(open(f"recipes/{os.environ[\"RECIPE_ID\"]}.json")).get("verify",{}).get("requiredRodata",[])))'
-          )
-          while IFS= read -r m; do [ -n "$m" ] && FORB_ARGS+=(--forbid-rodata "$m"); done < <(
-            python3 -c 'import json,os; print("\n".join(json.load(open(f"recipes/{os.environ[\"RECIPE_ID\"]}.json")).get("verify",{}).get("forbiddenRodata",[])))'
-          )
-
-          python3 scripts/repack_driver.py \
-            --out "$OUT_ZIP" \
-            --id "${PACK_ID}-guest" \
-            --family "$FAMILY" \
-            --line "$LINE" \
-            --version "$RELEASE_TAG" \
-            --upstream-repo "${UPSTREAM_REPO:-$GITHUB_REPOSITORY}" \
-            --upstream-tag "$RELEASE_TAG" \
-            --license "$LICENSE_SPDX" \
-            --guest-input "$SO" \
-            --guest-lib-name "$GUEST_LIB_NAME" \
-            --rtld-now \
-            "${REQ_ARGS[@]}" \
-            "${FORB_ARGS[@]}"
+          ICD="$(find "$WORK/build-guest" -type f -name '*_icd.*.json' | head -n 1)"
+          zip -jX "$DIST/${DRIVER}-${RELEASE_TAG}-guest.zip" "$SO" ${ICD:+"$ICD"}
           echo "GUEST_DIST=$DIST" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
@@ -297,9 +260,8 @@ jobs:
     env:
       RECIPE_ID: ${{ inputs.recipe }}
       PROFILE: ${{ needs.resolve-recipe.outputs.profile }}
-      FAMILY: ${{ needs.resolve-recipe.outputs.family }}
-      LINE: ${{ needs.resolve-recipe.outputs.line }}
-      LICENSE_SPDX: ${{ needs.resolve-recipe.outputs.license }}
+      KIND: ${{ needs.resolve-recipe.outputs.kind }}
+      DRIVER: ${{ needs.resolve-recipe.outputs.driver }}
       RELEASE_TAG: ${{ needs.resolve-recipe.outputs.release_tag }}
       MESA_REPO: ${{ needs.resolve-recipe.outputs.mesa_repo }}
       MESA_COMMIT: ${{ needs.resolve-recipe.outputs.mesa_commit }}
@@ -309,11 +271,11 @@ jobs:
       HELPER_REF: ${{ needs.resolve-recipe.outputs.helper_ref }}
       ANDROID_API: ${{ needs.resolve-recipe.outputs.android_api }}
       HARMONY42_COMPAT: ${{ needs.resolve-recipe.outputs.harmony42_compat }}
-      HOST_LIB_NAME: ${{ needs.resolve-recipe.outputs.host_lib_name }}
+      LIB_NAME: ${{ needs.resolve-recipe.outputs.lib_name }}
     steps:
       - uses: actions/checkout@v7
 
-      - name: Locate NDK, install host codegen deps & patchelf 0.18.0
+      - name: Locate NDK and install host codegen deps
         run: |
           set -euo pipefail
           NDK_HOME="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_ROOT:-}}"
@@ -333,19 +295,13 @@ jobs:
             python3-mako python3-packaging python3-pip python3-venv python3-yaml
             spirv-headers unzip zip zlib1g-dev
           )
-          if [ "$FAMILY" = "panvk" ]; then
+          if [ "$KIND" = "panvk" ]; then
             PKGS+=(
               libclang-18-dev libclang-common-18-dev libclang-cpp18-dev
               libclc-18-dev libllvmspirvlib-18-dev llvm-18-dev spirv-tools
             )
           fi
           sudo apt-get install -y --no-install-recommends "${PKGS[@]}"
-
-          curl -fsSL "https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0-x86_64.tar.gz" \
-            -o "$RUNNER_TEMP/patchelf.tar.gz"
-          mkdir -p "$RUNNER_TEMP/patchelf"
-          tar -xzf "$RUNNER_TEMP/patchelf.tar.gz" -C "$RUNNER_TEMP/patchelf"
-          echo "$RUNNER_TEMP/patchelf/bin" >> "$GITHUB_PATH"
 
           python3 -m venv "$RUNNER_TEMP/mesa-venv"
           "$RUNNER_TEMP/mesa-venv/bin/pip" install --no-cache-dir 'meson>=1.7.0' mako pyyaml packaging
@@ -408,7 +364,7 @@ jobs:
           set -euo pipefail
           EXTRA_PATH="$NDK_BIN:$PATH"
           PC_LIBDIR="[]"
-          if [ "$FAMILY" = "panvk" ]; then
+          if [ "$KIND" = "panvk" ]; then
             cat > "$WORK/host-llvm18.native.ini" <<'EOF'
           [binaries]
           c = 'clang-18'
@@ -459,7 +415,7 @@ jobs:
           cpp_link_args = ['-static-libstdc++', '-Wl,-z,max-page-size=16384']
           EOF
 
-          if [ "$FAMILY" = "panvk" ]; then
+          if [ "$KIND" = "panvk" ]; then
             PANVK_HOST_PLATFORMS="android,x11"
             if [ "$PROFILE" = "panvk-kirin990" ]; then
               PANVK_HOST_PLATFORMS="android"
@@ -481,42 +437,19 @@ jobs:
           fi
           PATH="$EXTRA_PATH" ninja -j"$(nproc)" -C "$WORK/build-host"
 
-      - name: Strip, repack into a driver ZIP and run the Host ELF64 checks
+      - name: Strip, check and pack the library with its ICD manifest
         run: |
           set -euo pipefail
-          SO="$(find "$WORK/build-host" -type f -name "$HOST_LIB_NAME" | head -n 1)"
+          SO="$(find "$WORK/build-host" -type f -name "$LIB_NAME" | head -n 1)"
           test -f "$SO"
-          cp "$SO" "$WORK/$HOST_LIB_NAME"
-          "$NDK_BIN/llvm-strip" "$WORK/$HOST_LIB_NAME"
-
+          mkdir -p "$WORK/host-lib"
+          cp "$SO" "$WORK/host-lib/$LIB_NAME"
+          "$NDK_BIN/llvm-strip" "$WORK/host-lib/$LIB_NAME"
+          python3 scripts/verify_driver.py "$WORK/host-lib/$LIB_NAME" --mode host --recipe "$RECIPE_ID"
           DIST="$WORK/dist"
           mkdir -p "$DIST"
-          PACK_ID="$(python3 -c 'import os; from scripts.ingest import make_pack_id; print(make_pack_id(os.environ["LINE"], os.environ["RELEASE_TAG"]))')"
-          OUT_ZIP="$DIST/${PACK_ID}-host.zip"
-
-          REQ_ARGS=()
-          FORB_ARGS=()
-          while IFS= read -r m; do [ -n "$m" ] && REQ_ARGS+=(--require-rodata "$m"); done < <(
-            python3 -c 'import json,os; print("\n".join(json.load(open(f"recipes/{os.environ[\"RECIPE_ID\"]}.json")).get("verify",{}).get("requiredRodata",[])))'
-          )
-          while IFS= read -r m; do [ -n "$m" ] && FORB_ARGS+=(--forbid-rodata "$m"); done < <(
-            python3 -c 'import json,os; print("\n".join(json.load(open(f"recipes/{os.environ[\"RECIPE_ID\"]}.json")).get("verify",{}).get("forbiddenRodata",[])))'
-          )
-
-          python3 scripts/repack_driver.py \
-            --out "$OUT_ZIP" \
-            --id "${PACK_ID}-host" \
-            --family "$FAMILY" \
-            --line "$LINE" \
-            --version "$RELEASE_TAG" \
-            --upstream-repo "${UPSTREAM_REPO:-$GITHUB_REPOSITORY}" \
-            --upstream-tag "$RELEASE_TAG" \
-            --license "$LICENSE_SPDX" \
-            --host-input "$WORK/$HOST_LIB_NAME" \
-            --host-lib-name "$HOST_LIB_NAME" \
-            --host-max-min-api "$ANDROID_API" \
-            "${REQ_ARGS[@]}" \
-            "${FORB_ARGS[@]}"
+          ICD="$(find "$WORK/build-host" -type f -name '*_icd.*.json' | head -n 1)"
+          zip -jX "$DIST/${DRIVER}-${RELEASE_TAG}-host.zip" "$WORK/host-lib/$LIB_NAME" ${ICD:+"$ICD"}
           echo "HOST_DIST=$DIST" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
@@ -542,7 +475,8 @@ jobs:
       actions: write
     env:
       RECIPE_ID: ${{ inputs.recipe }}
-      LINE: ${{ needs.resolve-recipe.outputs.line }}
+      DRIVER: ${{ needs.resolve-recipe.outputs.driver }}
+      ANDROID_API: ${{ needs.resolve-recipe.outputs.android_api }}
       RELEASE_TAG: ${{ needs.resolve-recipe.outputs.release_tag }}
       MESA_COMMIT: ${{ needs.resolve-recipe.outputs.mesa_commit }}
       PUBLISH_RELEASE: ${{ inputs.publish_release }}
@@ -554,32 +488,26 @@ jobs:
           path: ${{ runner.temp }}/release-artifacts
           merge-multiple: true
 
-      - name: Verify the ZIPs, publish the release and record it
+      - name: Publish the release and record it
         run: |
           set -euo pipefail
           ART="$RUNNER_TEMP/release-artifacts"
           HOST_ZIP="$(find "$ART" -maxdepth 2 -name '*-host.zip' | head -n 1 || true)"
           GUEST_ZIP="$(find "$ART" -maxdepth 2 -name '*-guest.zip' | head -n 1 || true)"
           ASSETS=()
-          ADD_ARGS=(--recipe "$RECIPE_ID" --line "$LINE" --tag "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY")
-
+          ADD_ARGS=(--recipe "$RECIPE_ID" --tag "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY")
           if [ -n "$HOST_ZIP" ]; then
-            python3 scripts/verify_driver.py "$HOST_ZIP"
             ASSETS+=("$HOST_ZIP")
-            ADD_ARGS+=(--host-zip "$HOST_ZIP")
+            ADD_ARGS+=(--host-archive "$HOST_ZIP" --host-max-min-api "$ANDROID_API")
           fi
           if [ -n "$GUEST_ZIP" ]; then
-            python3 scripts/verify_driver.py "$GUEST_ZIP"
             ASSETS+=("$GUEST_ZIP")
-            ADD_ARGS+=(--guest-zip "$GUEST_ZIP")
+            ADD_ARGS+=(--guest-archive "$GUEST_ZIP")
           fi
-          [ "${#ASSETS[@]}" -gt 0 ] || { echo "ERROR: no built driver ZIPs found" >&2; exit 1; }
-
-          (cd "$ART" && sha256sum ./*.zip > SHA256SUMS.txt)
-          ASSETS+=("$ART/SHA256SUMS.txt")
+          [ "${#ASSETS[@]}" -gt 0 ] || { echo "ERROR: no built driver archives found" >&2; exit 1; }
 
           if [ "$PUBLISH_RELEASE" != "true" ]; then
-            echo "publish_release=false; verification complete."
+            echo "publish_release=false; build checked."
             exit 0
           fi
 
@@ -588,7 +516,7 @@ jobs:
           else
             gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
               --title "Oronix GPU ${RECIPE_ID} ${RELEASE_TAG}" \
-              --notes "Verified Oronix driver build for recipe \`${RECIPE_ID}\` (line \`${LINE}\`, Mesa \`${MESA_COMMIT}\`)." \
+              --notes "Driver build of recipe \`${RECIPE_ID}\` (driver \`${DRIVER}\`, Mesa \`${MESA_COMMIT}\`)." \
               "${ASSETS[@]}"
           fi
 
@@ -598,10 +526,8 @@ jobs:
             git fetch -q origin main
             git reset -q --hard origin/main
             python3 scripts/drivers.py add "${ADD_ARGS[@]}"
-            python3 scripts/check_rules.py
-            python3 scripts/gen_compat_docs.py
-            git add drivers.json docs/
-            git commit -qm "Record GPU driver ${LINE} ${RELEASE_TAG}"
+            git add drivers.json
+            git commit -qm "Record GPU driver ${DRIVER} ${RELEASE_TAG}"
             if git push -q origin HEAD:main; then
               break
             fi

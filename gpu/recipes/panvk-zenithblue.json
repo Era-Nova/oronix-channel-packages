@@ -1,25 +1,19 @@
 {
   "id": "panvk-zenithblue",
   "kind": "ingest",
-  "family": "panvk",
+  "driverKind": "panvk",
   "lifecycle": "manual",
-  "license": "MIT",
   "description": "Upstream zenithblue-oss/panvk-kbase-android releases (paused in favor of panvk-kbase-hotfix until upstream merges PR #66 and restores Linux glibc builds).",
   "upstream": {
     "repo": "zenithblue-oss/panvk-kbase-android",
     "excludePrerelease": true,
     "tagIncludeRegex": "^panvk-kbase-v[0-9]+\\.[0-9]+",
-    "tagExcludeRegex": "(?i)(lowmem|alpha|beta|rc|wip|test|dev)",
-    "maxMirroredReleases": 6
+    "tagExcludeRegex": "(?i)(lowmem|alpha|beta|rc|wip|test|dev)"
   },
   "classifier": "panvk-zenithblue",
-  "lineMap": {
-    "PanVK-Universal": "panvk/universal"
+  "driverMap": {
+    "PanVK-Universal": "panvk-universal"
   },
-  "targets": [
-    "host",
-    "guest"
-  ],
   "verify": {
     "maxGlibcVersion": "2.38",
     "hostMinPtLoadAlign": 16384,

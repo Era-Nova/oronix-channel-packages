@@ -1,18 +1,13 @@
 #!/usr/bin/env python3
-"""Verifier for driver ELF64 .so files and the driver ZIPs gpu.nix builds from.
+"""Checks a driver library before its version is recorded in gpu/drivers.json.
 
-Pure Python 3 standard library implementation (zero third-party dependencies).
-Enforces:
-  - ELF64 LE ET_DYN EM_AARCH64, zero PT_INTERP
-  - PT_LOAD p_align >= 16384, (p_offset % p_align) == (p_vaddr % p_align), no W|X
-  - PT_GNU_STACK must NOT have PF_X (glibc 2.42+ hard requirement)
-  - Zero DT_TEXTREL; Host has no DT_RPATH or DT_RUNPATH (gpu.nix sets the Guest's)
-  - Closed DT_NEEDED allowlists for Host (Bionic) and Guest (glibc)
-  - .gnu.version_r (DT_VERNEED) parsing: true Bionic minApi & glibc/libstdc++ ceilings
-  - Exported .dynsym entry points (HMI / vk_icdGetInstanceProcAddr / vk_icdNegotiateLoaderICDInterfaceVersion)
-  - Streaming .rodata marker checks (required & forbidden)
-  - Driver ZIP containment, manifest, LICENSE, icd.json, and SHA-256 verification
-  - Optional live ARM64 RTLD_NOW + ICD entry-point smoke test
+Host (Android bionic) and guest (Linux glibc) libraries must be ELF64 LE ET_DYN aarch64 without
+PT_INTERP, with 16 KiB-aligned PT_LOAD segments, no W|X segment, no executable stack and no text
+relocations, and export the Vulkan ICD entry points. A host library links only against the Android
+libraries the compositor provides (lib/gpu.nix drops its RUNPATH); its minimum Android API comes from
+its libc.so version needs. A guest library stays within the glibc/libstdc++ symbol versions allowed;
+lib/gpu.nix links its dependencies against nixpkgs. Optional .rodata markers and a live RTLD_NOW load
+check the builds this repository makes.
 """
 
 from __future__ import annotations
@@ -24,8 +19,6 @@ import os
 import re
 import struct
 import sys
-import tempfile
-import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, BinaryIO
@@ -34,21 +27,15 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts.common import (
-    ALLOWED_GUEST_DT_NEEDED,
     ALLOWED_HOST_DT_NEEDED,
     BIONIC_VERNEED_API,
     DEFAULT_MAX_CXXABI,
     DEFAULT_MAX_GLIBC,
     DEFAULT_MAX_GLIBCXX,
-    FAMILY_ID_RE,
-    HEX64_RE,
-    LINE_ID_RE,
     MIN_PT_LOAD_ALIGN,
-    PACK_ID_RE,
-    SEMVER_RE,
-    check_zip_containment,
+    REPO_ROOT,
+    load_json,
     parse_version_tuple,
-    sha256_bytes,
 )
 
 ELF_MAGIC = b"\x7fELF"
@@ -108,7 +95,6 @@ class SectionHeader:
 class VerificationReport:
     path: str
     mode: str
-    artifact_type: str
     ok: bool = True
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
@@ -125,7 +111,6 @@ class VerificationReport:
         return {
             "path": self.path,
             "mode": self.mode,
-            "artifactType": self.artifact_type,
             "ok": self.ok,
             "errors": self.errors,
             "warnings": self.warnings,
@@ -296,7 +281,6 @@ def verify_elf_file(
     mode: str,
     report: VerificationReport,
     *,
-    strict_runpath: bool = True,
     min_pt_load_align: int = MIN_PT_LOAD_ALIGN,
     max_glibc: tuple[int, ...] = DEFAULT_MAX_GLIBC,
     max_glibcxx: tuple[int, ...] = DEFAULT_MAX_GLIBCXX,
@@ -535,19 +519,8 @@ def verify_elf_file(
                             report.fail(
                                 f"Host binary has disallowed DT_NEEDED outside closed allowlist: {disallowed}"
                             )
-                        if strict_runpath and dt_rpath:
-                            report.fail(f"Host binary must have no DT_RPATH (found: {dt_rpath})")
-                        if strict_runpath and dt_runpath:
-                            report.fail(f"Host binary must have empty DT_RUNPATH (found: {dt_runpath})")
-                        elf_meta["needsLibHardware"] = "libhardware.so" in needed_set
-                    elif mode == "guest":
-                        if "libc.so.6" not in needed_set:
-                            report.fail(f"Guest binary missing glibc libc.so.6 (found: {dt_needed})")
-                        disallowed = sorted(needed_set - ALLOWED_GUEST_DT_NEEDED)
-                        if disallowed:
-                            report.fail(
-                                f"Guest binary has disallowed DT_NEEDED outside closed allowlist: {disallowed}"
-                            )
+                    elif mode == "guest" and "libc.so.6" not in needed_set:
+                        report.fail(f"Guest binary missing glibc libc.so.6 (found: {dt_needed})")
 
         # 4. .gnu.version_r (DT_VERNEED)
         verneed_sec = next((s for s in sections if s.sh_type == SHT_GNU_VERNEED), None) or sections_by_name.get(
@@ -719,202 +692,10 @@ def run_guest_rtld_now_smoke(so_path: Path, report: VerificationReport) -> None:
         report.fail(f"Guest ICD symbol invocation failed: {exc}")
 
 
-def verify_driver_zip(
-    zip_path: Path,
-    *,
-    min_pt_load_align: int = MIN_PT_LOAD_ALIGN,
-    max_glibc: tuple[int, ...] = DEFAULT_MAX_GLIBC,
-    host_max_min_api: int | None = None,
-    required_rodata: tuple[bytes, ...] = (),
-    forbidden_rodata: tuple[bytes, ...] = (),
-    rtld_now: bool = False,
-) -> VerificationReport:
-    """Verify an Oronix driver ZIP."""
-    report = VerificationReport(path=str(zip_path), mode="bundle", artifact_type="driver-zip")
-    if not zip_path.is_file():
-        report.fail(f"Bundle not found: {zip_path}")
-        return report
-
-    try:
-        zf = zipfile.ZipFile(zip_path, "r")
-    except zipfile.BadZipFile as exc:
-        report.fail(f"Invalid ZIP archive: {exc}")
-        return report
-
-    with zf:
-        c_errs, members = check_zip_containment(zf)
-        for err in c_errs:
-            report.fail(err)
-        if not report.ok:
-            return report
-
-        # Required top-level files
-        if "oronix-driver.json" not in members:
-            report.fail("Driver ZIP missing required 'oronix-driver.json'")
-            return report
-        if "LICENSE" not in members:
-            report.fail("Driver ZIP missing required 'LICENSE'")
-        else:
-            lic_bytes = zf.read(members["LICENSE"]).strip()
-            if len(lic_bytes) < 16:
-                report.fail("Driver ZIP 'LICENSE' file is empty or too short")
-
-        try:
-            manifest = json.loads(zf.read(members["oronix-driver.json"]).decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            report.fail(f"Invalid oronix-driver.json: {exc}")
-            return report
-
-        if not isinstance(manifest, dict):
-            report.fail("oronix-driver.json root must be a JSON object")
-            return report
-
-        report.details["manifest"] = manifest
-        if manifest.get("schemaVersion") != 1:
-            report.fail(f"Unsupported schemaVersion: {manifest.get('schemaVersion')!r} (expected 1)")
-        if not PACK_ID_RE.match(str(manifest.get("id") or "")):
-            report.fail(f"Invalid manifest id: {manifest.get('id')!r}")
-        if not FAMILY_ID_RE.match(str(manifest.get("family") or "")):
-            report.fail(f"Invalid manifest family: {manifest.get('family')!r}")
-        if not LINE_ID_RE.match(str(manifest.get("line") or "")):
-            report.fail(f"Invalid manifest line: {manifest.get('line')!r}")
-        if manifest.get("arch") != "aarch64":
-            report.fail(f"Unsupported arch: {manifest.get('arch')!r} (expected 'aarch64')")
-        if not SEMVER_RE.match(str(manifest.get("vulkanApiVersion") or "")):
-            report.fail(f"Invalid vulkanApiVersion: {manifest.get('vulkanApiVersion')!r}")
-        if not str(manifest.get("license") or "").strip():
-            report.fail("Manifest missing non-empty SPDX license")
-
-        target = manifest.get("target")
-        if target not in ("host", "guest", "unified"):
-            report.fail(f"Invalid target: {target!r}")
-            return report
-        report.mode = target
-
-        need_host = target in ("host", "unified")
-        need_guest = target in ("guest", "unified")
-
-        with tempfile.TemporaryDirectory(prefix="oronix-verify-") as tmp:
-            tmp_dir = Path(tmp)
-
-            if need_host:
-                host_sec = manifest.get("host")
-                if not isinstance(host_sec, dict):
-                    report.fail("Manifest missing 'host' section for host/unified target")
-                else:
-                    lib_rel = str(host_sec.get("libraryPath") or "")
-                    if not re.match(r"^host/libvulkan_[a-z0-9_]+\.so$", lib_rel):
-                        report.fail(f"Invalid host.libraryPath: {lib_rel!r}")
-                    elif lib_rel not in members:
-                        report.fail(f"Bundle missing host.libraryPath member: {lib_rel!r}")
-                    else:
-                        so_bytes = zf.read(members[lib_rel])
-                        actual_sha = sha256_bytes(so_bytes)
-                        expected_sha = str(host_sec.get("sha256") or "").lower()
-                        if not HEX64_RE.match(expected_sha) or actual_sha != expected_sha:
-                            report.fail(
-                                f"host.sha256 mismatch: manifest={expected_sha!r}, actual={actual_sha!r}"
-                            )
-                        so_out = tmp_dir / "host.so"
-                        so_out.write_bytes(so_bytes)
-                        elf_meta = verify_elf_file(
-                            so_out,
-                            "host",
-                            report,
-                            strict_runpath=True,
-                            min_pt_load_align=min_pt_load_align,
-                            host_max_min_api=host_max_min_api,
-                            required_rodata=required_rodata,
-                            forbidden_rodata=forbidden_rodata,
-                        )
-                        decl_min_api = host_sec.get("minApi")
-                        derived_api = elf_meta.get("derivedMinApi")
-                        if not isinstance(decl_min_api, int):
-                            report.fail(f"host.minApi must be an integer, got {decl_min_api!r}")
-                        elif isinstance(derived_api, int) and decl_min_api < derived_api:
-                            report.fail(
-                                f"host.minApi ({decl_min_api}) is lower than ELF DT_VERNEED "
-                                f"derived minApi ({derived_api})"
-                            )
-                        if "host/meta.json" in members:
-                            try:
-                                meta_doc = json.loads(zf.read(members["host/meta.json"]).decode("utf-8"))
-                                meta_lib = str(meta_doc.get("libraryName") or "")
-                                if meta_lib and meta_lib != Path(lib_rel).name:
-                                    report.fail(
-                                        f"host/meta.json libraryName ({meta_lib!r}) != "
-                                        f"basename(host.libraryPath) ({Path(lib_rel).name!r})"
-                                    )
-                            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                                report.fail(f"Invalid host/meta.json: {exc}")
-
-            if need_guest:
-                guest_sec = manifest.get("guest")
-                if not isinstance(guest_sec, dict):
-                    report.fail("Manifest missing 'guest' section for guest/unified target")
-                else:
-                    icd_rel = str(guest_sec.get("icdJsonPath") or "")
-                    lib_rel = str(guest_sec.get("libraryPath") or "")
-                    if icd_rel != "guest/icd.json":
-                        report.fail(f"guest.icdJsonPath must be 'guest/icd.json', got {icd_rel!r}")
-                    if not re.match(r"^guest/lib/libvulkan_[a-z0-9_]+\.so$", lib_rel):
-                        report.fail(f"Invalid guest.libraryPath: {lib_rel!r}")
-                    if icd_rel not in members:
-                        report.fail(f"Bundle missing guest ICD JSON: {icd_rel!r}")
-                    else:
-                        try:
-                            icd_doc = json.loads(zf.read(members[icd_rel]).decode("utf-8"))
-                            icd_obj = icd_doc.get("ICD") if isinstance(icd_doc, dict) else None
-                            if not isinstance(icd_obj, dict):
-                                report.fail("guest/icd.json missing 'ICD' object")
-                            else:
-                                expected_rel = f"./lib/{Path(lib_rel).name}"
-                                if icd_obj.get("library_path") != expected_rel:
-                                    report.fail(
-                                        f"guest/icd.json ICD.library_path must be {expected_rel!r}, "
-                                        f"got {icd_obj.get('library_path')!r}"
-                                    )
-                                if icd_obj.get("api_version") != manifest.get("vulkanApiVersion"):
-                                    report.fail(
-                                        f"guest/icd.json ICD.api_version ({icd_obj.get('api_version')!r}) "
-                                        f"!= manifest.vulkanApiVersion ({manifest.get('vulkanApiVersion')!r})"
-                                    )
-                        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                            report.fail(f"Invalid guest/icd.json: {exc}")
-
-                    if lib_rel not in members:
-                        report.fail(f"Bundle missing guest.libraryPath member: {lib_rel!r}")
-                    else:
-                        so_bytes = zf.read(members[lib_rel])
-                        actual_sha = sha256_bytes(so_bytes)
-                        expected_sha = str(guest_sec.get("sha256") or "").lower()
-                        if not HEX64_RE.match(expected_sha) or actual_sha != expected_sha:
-                            report.fail(
-                                f"guest.sha256 mismatch: manifest={expected_sha!r}, actual={actual_sha!r}"
-                            )
-                        so_out = tmp_dir / Path(lib_rel).name
-                        so_out.write_bytes(so_bytes)
-                        verify_elf_file(
-                            so_out,
-                            "guest",
-                            report,
-                            strict_runpath=True,
-                            min_pt_load_align=min_pt_load_align,
-                            max_glibc=max_glibc,
-                            required_rodata=required_rodata,
-                            forbidden_rodata=forbidden_rodata,
-                        )
-                        if rtld_now and report.ok:
-                            run_guest_rtld_now_smoke(so_out, report)
-
-    return report
-
-
-def verify_standalone_so(
+def verify_library(
     so_path: Path,
     mode: str,
     *,
-    strict_runpath: bool = True,
     min_pt_load_align: int = MIN_PT_LOAD_ALIGN,
     max_glibc: tuple[int, ...] = DEFAULT_MAX_GLIBC,
     host_max_min_api: int | None = None,
@@ -922,12 +703,11 @@ def verify_standalone_so(
     forbidden_rodata: tuple[bytes, ...] = (),
     rtld_now: bool = False,
 ) -> VerificationReport:
-    report = VerificationReport(path=str(so_path), mode=mode, artifact_type="so")
+    report = VerificationReport(path=str(so_path), mode=mode)
     verify_elf_file(
         so_path,
         mode,
         report,
-        strict_runpath=strict_runpath,
         min_pt_load_align=min_pt_load_align,
         max_glibc=max_glibc,
         host_max_min_api=host_max_min_api,
@@ -939,57 +719,40 @@ def verify_standalone_so(
     return report
 
 
+def recipe_verify_options(recipe: dict[str, Any], side: str) -> dict[str, Any]:
+    """verify_library options from a recipe's `verify` settings for one side."""
+    cfg = recipe.get("verify") or {}
+    opts: dict[str, Any] = {
+        "min_pt_load_align": int(cfg.get(f"{side}MinPtLoadAlign") or MIN_PT_LOAD_ALIGN),
+        "required_rodata": tuple(m.encode("utf-8") for m in cfg.get("requiredRodata") or []),
+        "forbidden_rodata": tuple(m.encode("utf-8") for m in cfg.get("forbiddenRodata") or []),
+    }
+    if side == "host":
+        opts["host_max_min_api"] = cfg.get("hostMaxMinApi")
+    else:
+        opts["max_glibc"] = parse_version_tuple(str(cfg.get("maxGlibcVersion") or "2.38"))
+    return opts
+
+
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Verify Oronix driver ZIPs or ELF64 .so files.")
-    parser.add_argument("artifact", type=Path, help="Path to a driver .zip or standalone .so")
-    parser.add_argument(
-        "--mode",
-        choices=("bundle", "host", "guest"),
-        default="bundle",
-        help="Verification mode: 'bundle' for a driver ZIP (default), or 'host'/'guest' for standalone .so",
-    )
-    parser.add_argument("--no-strict-runpath", action="store_true", help="Skip the Host DT_RPATH/DT_RUNPATH check (raw .so)")
-    parser.add_argument("--min-align", type=int, default=MIN_PT_LOAD_ALIGN, help="Minimum PT_LOAD alignment")
-    parser.add_argument("--max-glibc", default="2.38", help="Maximum allowed Guest GLIBC version")
-    parser.add_argument("--host-max-min-api", type=int, default=None, help="Maximum allowed Host derived minApi")
-    parser.add_argument("--require-rodata", action="append", default=[], help="Required UTF-8 .rodata marker")
-    parser.add_argument("--forbid-rodata", action="append", default=[], help="Forbidden UTF-8 .rodata marker")
-    parser.add_argument("--rtld-now", action="store_true", help="Run live RTLD_NOW dlopen smoke test (ARM64 Linux)")
+    parser = argparse.ArgumentParser(description="Check a host or guest driver library.")
+    parser.add_argument("library", type=Path, help="Path to the driver .so")
+    parser.add_argument("--mode", choices=("host", "guest"), required=True)
+    parser.add_argument("--recipe", default="", help="Apply the verify settings of gpu/recipes/<id>.json")
+    parser.add_argument("--rtld-now", action="store_true", help="Load the guest library with RTLD_NOW (ARM64 Linux)")
     parser.add_argument("--json", action="store_true", help="Print machine-readable JSON report")
     args = parser.parse_args(argv)
 
-    req_ro = tuple(s.encode("utf-8") for s in args.require_rodata)
-    forb_ro = tuple(s.encode("utf-8") for s in args.forbid_rodata)
-    max_glibc = parse_version_tuple(args.max_glibc)
-
-    if args.mode == "bundle":
-        report = verify_driver_zip(
-            args.artifact,
-            min_pt_load_align=args.min_align,
-            max_glibc=max_glibc,
-            host_max_min_api=args.host_max_min_api,
-            required_rodata=req_ro,
-            forbidden_rodata=forb_ro,
-            rtld_now=args.rtld_now,
-        )
-    else:
-        report = verify_standalone_so(
-            args.artifact,
-            args.mode,
-            strict_runpath=not args.no_strict_runpath,
-            min_pt_load_align=args.min_align,
-            max_glibc=max_glibc,
-            host_max_min_api=args.host_max_min_api,
-            required_rodata=req_ro,
-            forbidden_rodata=forb_ro,
-            rtld_now=args.rtld_now,
-        )
+    recipe = load_json(REPO_ROOT / "recipes" / f"{args.recipe}.json") if args.recipe else {}
+    report = verify_library(
+        args.library, args.mode, rtld_now=args.rtld_now, **recipe_verify_options(recipe, args.mode)
+    )
 
     if args.json:
         print(json.dumps(report.to_dict(), indent=2))
     else:
         status = "PASS" if report.ok else "FAIL"
-        print(f"[{status}] {report.artifact_type} ({report.mode}): {report.path}")
+        print(f"[{status}] {report.mode}: {report.path}")
         for warn in report.warnings:
             print(f"  WARN: {warn}")
         for err in report.errors:

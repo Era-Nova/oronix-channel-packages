@@ -37,7 +37,7 @@ store.json      featured store items (store.nix) with categories
 templates.json  instance templates (templates.nix)
 compat.json     app compatibility rules (compat.nix)
 mirrors.json    Nix mirrors, GitHub accelerators and default mirrors (mirrors.nix); the app ships the copy built at release
-gpu.json        GPU device rules, driver families, lines and their driver versions (gpu/, gpu.nix)
+gpu.json        GPU drivers with the GPUs they support and their versions (gpu.nix, gpu/drivers.json)
 ```
 
 `glibc` is the `major.minor` glibc of the pinned nixpkgs. A client keeps an instance on its current
@@ -57,7 +57,8 @@ core                     the environment the seed installs; every base includes 
 bases.cli.{runtime,config}
 bases.desktop.{runtime,config,fonts-conf,opengl-driver}
 packages.<name>          Oronix packages, and the nixpkgs packages templates install
-gpu.<line>.<version>.{host,guest}   GPU driver builds (see below)
+gpu.<driver>.<version>.{host,guest}   GPU driver builds (see below)
+gpu-sources              the source archives the GPU drivers are built from
 ```
 
 `packages.wm-niri` is built from `wm/oronix-wm-niri` of the Oronix release pinned in `flake.lock`;
@@ -67,47 +68,42 @@ The root is input-addressed, so a client accepts it only with the channel signat
 
 ## GPU drivers
 
-`gpu/` holds the data `gpu.json` is built from: `families.json`, `lines.json`, `quirks.json`,
-`devices.json` (device rules, first match wins) and `drivers.json`, the versions of each driver line
-with the verified driver ZIP each is built from. `faults.json` only feeds the compatibility docs.
+`gpu.nix` lists the drivers in probe order. Each declares its `kind` (`turnip` or `panvk`) and a
+`match` table of the GPUs it supports; the fields are described at the top of the file. A client
+probes the GPU, offers the first matching driver that has a host build for the host side and
+likewise for the guest side, and lets the user choose any other. A GPU no driver matches has none.
 
-A driver version is a store path, served from the channel cache like any package:
+`gpu/drivers.json` holds the versions of each driver, newest first, at most three. A version names
+the source archive of each side by `url` and `sha256` and the library inside it by `path`;
+`lib/gpu.nix` builds it into a store path served from the channel cache:
 
 ```
-host    <out>/lib/<family.hostLibPrefix>.so                Android library the compositor loads
-guest   <out>/share/vulkan/icd.d/<family.icdFileName>      Vulkan ICD manifest naming <out>/lib/<family.guestLibName>
+host    <out>/lib/<library>                Android library the compositor loads
+guest   <out>/share/vulkan/icd.d/<icd>     Vulkan ICD manifest naming <out>/lib/<library>
 ```
 
-The guest library is linked against the channel's nixpkgs, so its dependencies and glibc are its
-own closure. In `gpu.json` each line lists its versions newest first under `versions`, each with
-`version`, `date`, `vulkanApiVersion`, `minHostVersionCode` and the `host` and/or `guest` it provides
-(`host` also carries `minApi` and `needsLibHardware`). Removing a version from `drivers.json`
-withdraws it. `outputs.json` lists the same store paths under `gpu.<line>.<version>.{host,guest}`.
-
-Device rules are matched in order and the first match wins; `unsupported` rules come before
-`recommend` rules. `manufacturers`, `requireOneUi` and `kernelDevicesPresent` must all hold; the
-hardware predicates (`rendererRegex`, `adrenoExact`, `adrenoRange`, `socPrefixes`) match if any of
-them does, or only if all do with `allOf`. `gpu/scripts/match_device.py` is the reference matcher
-and `gpu/tests/device_fixtures.json` its golden cases. The compatibility tables in `gpu/docs/` are
-generated from the same files by `gpu/scripts/gen_compat_docs.py`.
+`<library>` and `<icd>` come from the kind (`gpu/kinds.json`). The guest library is linked against
+the channel's nixpkgs, so its dependencies and glibc are its own closure. `gpu-sources` holds the
+source archives, so the cache can rebuild a driver after its upstream release is gone. In
+`gpu.json` each driver carries its `versions`, each with `version`, `date`, `vulkanApiVersion` and
+the store paths of the sides it provides (`host` also carries `minApi`).
 
 ### How drivers get in
 
-Each file in `gpu/recipes/` names where a driver line's builds come from:
+Each file in `gpu/recipes/` names where a driver's builds come from:
 
 - `ingest` recipes follow an upstream repository's GitHub releases. The daily
-  [GPU ingest](.github/workflows/gpu-ingest.yml) run classifies new release assets, repacks each
-  side into a driver ZIP, checks its ELF (16 KiB `PT_LOAD` alignment, allowed `DT_NEEDED`, symbol
-  versions, entry points, required `.rodata` markers), publishes the ZIPs as a release of this
-  repository and records the version in `drivers.json`. A tag that fails the checks is reported in
-  the run and tried again the next day.
+  [GPU ingest](.github/workflows/gpu-ingest.yml) run sorts new release assets into the recipe's
+  drivers, checks the library in each (16 KiB `PT_LOAD` alignment, allowed host `DT_NEEDED`, symbol
+  versions, entry points, `.rodata` markers) and records the upstream asset in `drivers.json`. A tag
+  that fails the checks is reported in the run and tried again the next day.
 - `build` recipes are Mesa builds from a pinned commit and patches, run by hand with
-  [GPU build Mesa driver](.github/workflows/gpu-build-mesa.yml); they are recorded the same way. The
-  ingest run also opens an issue when a build recipe's upstream moves.
+  [GPU build Mesa driver](.github/workflows/gpu-build-mesa.yml), which publishes the archives as a
+  release of this repository and records them the same way. The ingest run also opens an issue when
+  a build recipe's upstream moves.
 
-Both commit `drivers.json` to `main` and start the publish workflow. `gpu/scripts/check_rules.py`
-checks what gpu.nix cannot (GPU environment variables against the allowlist, regexes, rule order,
-recipe and driver fields); [GPU checks](.github/workflows/gpu-check.yml) runs it with the unit tests.
+Both commit `drivers.json` to `main` and start the publish workflow.
+[GPU checks](.github/workflows/gpu-check.yml) runs the tool tests.
 
 To withdraw a version, delete it from `drivers.json`. To stop following an upstream, set the
 recipe's `lifecycle` to anything but `active`.

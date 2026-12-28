@@ -22,9 +22,3 @@ jobs:
       - uses: actions/checkout@v7
       - name: Unit tests
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
-      - name: Rules, recipes and drivers
-        run: python3 scripts/check_rules.py
-      - name: Golden device fixtures
-        run: python3 scripts/match_device.py --fixtures tests/device_fixtures.json
-      - name: Generated compatibility docs are current
-        run: python3 scripts/gen_compat_docs.py --check

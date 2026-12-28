@@ -6,17 +6,8 @@ let
   drivers = import ../gpu.nix;
   versions = lib.importJSON ../gpu/drivers.json;
 
-  # What a client needs to know about a kind: the library name and the ICD manifest name.
-  kinds = {
-    turnip = {
-      library = "libvulkan_freedreno.so";
-      icd = "freedreno_icd.aarch64.json";
-    };
-    panvk = {
-      library = "libvulkan_panfrost.so";
-      icd = "panfrost_icd.aarch64.json";
-    };
-  };
+  # The library and ICD manifest names of each kind, shared with the ingest scripts.
+  kinds = lib.importJSON ../gpu/kinds.json;
 
   source = side: pkgs.fetchurl { inherit (side) url sha256; };
 
@@ -30,18 +21,24 @@ let
     cd ..
   '';
 
-  # The Android library at lib/<library>; Android's linker loads it from the store path.
+  # The Android library at lib/<library>, without the build's RUNPATH; Android's linker loads it from the
+  # store path.
   host =
     driver: v:
     pkgs.stdenvNoCC.mkDerivation {
       pname = "oronix-gpu-host-${driver.id}";
       inherit (v) version;
       src = source v.host;
-      nativeBuildInputs = [ pkgs.unzip ];
+      nativeBuildInputs = [
+        pkgs.unzip
+        pkgs.patchelf
+      ];
       dontUnpack = true;
       dontFixup = true;
       installPhase = takeMember v.host + ''
-        install -Dm444 "$member" "$out/lib/${kinds.${driver.kind}.library}"
+        install -Dm644 "$member" "$out/lib/${kinds.${driver.kind}.library}"
+        patchelf --remove-rpath "$out/lib/${kinds.${driver.kind}.library}"
+        chmod 444 "$out/lib/${kinds.${driver.kind}.library}"
       '';
     };
 
@@ -81,7 +78,10 @@ let
       dontUnpack = true;
       dontStrip = true;
       installPhase = takeMember v.guest + ''
-        install -Dm555 "$member" "$out/lib/${kind.library}"
+        install -Dm755 "$member" "$out/lib/${kind.library}"
+        # Some builds name SPIRV-Tools by its static library's soname; nixpkgs ships the shared one.
+        patchelf --replace-needed libSPIRV-Tools.so libSPIRV-Tools-shared.so "$out/lib/${kind.library}"
+        chmod 555 "$out/lib/${kind.library}"
         mkdir -p "$out/share/vulkan/icd.d"
         jq --arg lib "$out/lib/${kind.library}" '.ICD.library_path = $lib' <<<"$manifest" \
           > "$out/share/vulkan/icd.d/${kind.icd}"

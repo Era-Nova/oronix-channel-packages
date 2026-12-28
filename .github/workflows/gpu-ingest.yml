@@ -11,7 +11,7 @@ on:
         required: false
         default: ""
       dry_run:
-        description: "Verify upstream assets without publishing releases or committing"
+        description: "Check upstream assets without committing"
         type: boolean
         required: false
         default: false
@@ -29,7 +29,7 @@ defaults:
 
 jobs:
   ingest:
-    name: Ingest, verify and record new upstream drivers
+    name: Check and record new upstream drivers
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -38,45 +38,31 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # patchelf 0.18.0 keeps the 16 KiB / 64 KiB PT_LOAD alignment when it edits a driver.
-      - name: Install patchelf 0.18.0
-        run: |
-          set -euo pipefail
-          curl -fsSL \
-            "https://github.com/NixOS/patchelf/releases/download/0.18.0/patchelf-0.18.0-x86_64.tar.gz" \
-            -o "$RUNNER_TEMP/patchelf.tar.gz"
-          mkdir -p "$RUNNER_TEMP/patchelf"
-          tar -xzf "$RUNNER_TEMP/patchelf.tar.gz" -C "$RUNNER_TEMP/patchelf"
-          echo "$RUNNER_TEMP/patchelf/bin" >> "$GITHUB_PATH"
-
       - name: Ingest
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RECIPE: ${{ inputs.recipe }}
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
           args=()
           [ -z "$RECIPE" ] || args+=(--recipe "$RECIPE")
-          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); else args+=(--publish); fi
+          [ "$DRY_RUN" != "true" ] || args+=(--dry-run)
           python3 scripts/ingest.py "${args[@]}"
 
-      - name: Record and publish
+      - name: Commit and publish
         if: ${{ inputs.dry_run != true }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          python3 scripts/check_rules.py
-          python3 scripts/gen_compat_docs.py
-          if git diff --quiet -- drivers.json docs/; then
+          if git diff --quiet -- drivers.json; then
             echo "No new drivers."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add drivers.json docs/
+          git add drivers.json
           git commit -qm "Record new upstream GPU drivers"
           git pull -q --rebase origin main
           git push -q origin HEAD:main

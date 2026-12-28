@@ -1,11 +1,10 @@
 {
   "id": "turnip-mesa-fallback",
   "kind": "build",
-  "family": "turnip",
+  "driverKind": "turnip",
   "lifecycle": "manual",
-  "license": "MIT",
   "description": "Upstream Mesa Turnip KGSL escape-hatch build (Host Android Bionic + Guest Linux glibc, zero LLVM, ~4 min ARM64 build).",
-  "line": "turnip/standard",
+  "driver": "turnip-standard",
   "targets": [
     "host",
     "guest"

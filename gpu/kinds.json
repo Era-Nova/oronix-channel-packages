@@ -1,0 +1,10 @@
+{
+  "turnip": {
+    "library": "libvulkan_freedreno.so",
+    "icd": "freedreno_icd.aarch64.json"
+  },
+  "panvk": {
+    "library": "libvulkan_panfrost.so",
+    "icd": "panfrost_icd.aarch64.json"
+  }
+}

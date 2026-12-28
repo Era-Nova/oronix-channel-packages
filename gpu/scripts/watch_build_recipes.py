@@ -5,10 +5,10 @@ Pure Python 3 standard library implementation (zero third-party dependencies).
 Supports offline unit testing via an injectable ``json_fetcher`` callable.
 
 For each active ``build`` recipe declaring ``build.upstreamRepo``, this script:
-1. Checks the latest matching upstream stable GitHub Release (using paired
-   fallback ingest recipe filters from ``gpu/lines.json`` when present,
-   or falling back to the upstream repo's default branch HEAD if no stable
-   release exists) and compares its commit against ``build.upstreamRef``.
+1. Checks the latest matching upstream stable GitHub Release (using the tag
+   filters of the ingest recipe that reads the same upstream repo, if any,
+   or the upstream repo's default branch HEAD if no stable release exists)
+   and compares its commit against ``build.upstreamRef``.
 2. Checks ``build.trackingPr`` (when set) for merge status and release ancestry.
 3. Checks upstream release Host/Guest asset availability (using the paired
    classifier from ``scripts/ingest.py`` when available) and reports remaining
@@ -79,27 +79,14 @@ def make_github_json_fetcher(token: str | None = None) -> JsonFetcher:
 
 def _find_paired_ingest_recipe(
     recipe: dict[str, Any],
-    lines: dict[str, Any],
     all_recipes: dict[str, dict[str, Any]],
 ) -> dict[str, Any] | None:
-    """Return a paired ingest recipe sharing the line's fallbackRecipes and upstreamRepo."""
+    """The ingest recipe that reads the build recipe's upstream repo, if any."""
     upstream_repo = str((recipe.get("build") or {}).get("upstreamRepo") or "")
     if not upstream_repo:
         return None
-    line_id = str(recipe.get("line") or "")
-    ch = lines.get(line_id)
-    candidates: list[str] = []
-    if isinstance(ch, dict):
-        for fb in ch.get("fallbackRecipes") or []:
-            if isinstance(fb, str):
-                candidates.append(fb)
-    for rid in candidates:
-        rec = all_recipes.get(rid)
-        if (
-            isinstance(rec, dict)
-            and rec.get("kind") == "ingest"
-            and str((rec.get("upstream") or {}).get("repo") or "") == upstream_repo
-        ):
+    for _rid, rec in sorted(all_recipes.items()):
+        if rec.get("kind") == "ingest" and str((rec.get("upstream") or {}).get("repo") or "") == upstream_repo:
             return rec
     return None
 
@@ -184,7 +171,7 @@ def _render_issue_payload(report: dict[str, Any]) -> tuple[str, str]:
     event_marker = report["event_marker"]
 
     lines: list[str] = [
-        f"Automated upstream check for active build recipe **`{recipe_id}`** (`recipes/{recipe_id}.json`, line `{report['line']}`).",
+        f"Automated upstream check for active build recipe **`{recipe_id}`** (`recipes/{recipe_id}.json`, driver `{report['driver']}`).",
         "",
         "### Upstream Status",
         "",
@@ -265,7 +252,6 @@ def _render_issue_payload(report: dict[str, Any]) -> tuple[str, str]:
 def evaluate_build_recipe(
     recipe: dict[str, Any],
     *,
-    lines: dict[str, Any],
     all_recipes: dict[str, dict[str, Any]],
     json_fetcher: JsonFetcher,
 ) -> dict[str, Any]:
@@ -278,7 +264,7 @@ def evaluate_build_recipe(
     tracking_pr_num = build.get("trackingPr")
     local_patches = list(build.get("localPatches") or [])
 
-    paired = _find_paired_ingest_recipe(recipe, lines, all_recipes)
+    paired = _find_paired_ingest_recipe(recipe, all_recipes)
     paired_up = (paired.get("upstream") or {}) if paired else {}
     classifier = str(paired.get("classifier") or "") if paired else None
 
@@ -378,7 +364,7 @@ def evaluate_build_recipe(
 
     report: dict[str, Any] = {
         "recipe_id": recipe_id,
-        "line": str(recipe.get("line") or ""),
+        "driver": str(recipe.get("driver") or ""),
         "targets": list(recipe.get("targets") or []),
         "upstream_repo": upstream_repo,
         "pinned_ref": pinned_ref,
@@ -419,7 +405,6 @@ def watch_all_build_recipes(
     recipe_filter: set[str] | None = None,
     json_fetcher: JsonFetcher,
 ) -> list[dict[str, Any]]:
-    lines = load_json(root / "lines.json")
     all_recipes: dict[str, dict[str, Any]] = {}
     for rpath in sorted((root / "recipes").glob("*.json")):
         rec = load_json(rpath)
@@ -440,7 +425,6 @@ def watch_all_build_recipes(
         reports.append(
             evaluate_build_recipe(
                 rec,
-                lines=lines,
                 all_recipes=all_recipes,
                 json_fetcher=json_fetcher,
             )

@@ -1,11 +1,10 @@
 {
   "id": "panvk-kbase-hotfix",
   "kind": "build",
-  "family": "panvk",
+  "driverKind": "panvk",
   "lifecycle": "active",
-  "license": "MIT",
   "description": "Oronix Mesa 27 PanVK kbase build with upstream PR #66 sync_file FD leak fix, non-IO-coherent dma-buf BASE_MEM_COHERENT_LOCAL shareability fix (GPU_SHAREABILITY_FAULT 0x88), and dual Host (API 29, 16 KiB) + Guest Linux glibc targets.",
-  "line": "panvk/universal",
+  "driver": "panvk-universal",
   "targets": [
     "host",
     "guest"
