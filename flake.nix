@@ -21,7 +21,7 @@
       };
       lib = nixpkgs.lib;
       common = import ./lib/common.nix { inherit lib; };
-      gpu = import ./gpu.nix { inherit pkgs lib; };
+      gpu = import ./lib/gpu.nix { inherit pkgs lib; };
 
       # Built in CI and served from the channel cache, so clients only substitute.
       substitutable = lib.mapAttrsRecursiveCond (as: !lib.isDerivation as) (
@@ -44,6 +44,7 @@
           steam-arm64 = import ./pkgs/steam-arm64.nix { inherit pkgs lib; };
         };
         gpu = gpu.drivers;
+        gpu-sources = pkgs.linkFarmFromDrvs "oronix-gpu-sources" gpu.sources;
       };
 
       released = built // {
