@@ -26,8 +26,6 @@ import json
 import os
 import re
 import sys
-import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path, PurePosixPath
@@ -55,25 +53,8 @@ def make_github_json_fetcher(token: str | None = None) -> JsonFetcher:
         if token and url.startswith("https://api.github.com/"):
             headers["Authorization"] = f"Bearer {token}"
         req = urllib.request.Request(url, headers=headers)
-        last_exc: Exception | None = None
-        for attempt in range(3):
-            try:
-                with urllib.request.urlopen(req, timeout=30) as resp:
-                    return json.loads(resp.read().decode("utf-8"))
-            except urllib.error.HTTPError as exc:
-                last_exc = exc
-                if exc.code in (500, 502, 503, 504) and attempt < 2:
-                    time.sleep(1.0 * (attempt + 1))
-                    continue
-                raise
-            except (urllib.error.URLError, TimeoutError) as exc:
-                last_exc = exc
-                if attempt < 2:
-                    time.sleep(1.0 * (attempt + 1))
-                    continue
-                raise
-        assert last_exc is not None
-        raise last_exc
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return json.loads(resp.read().decode("utf-8"))
 
     return _fetch
 
@@ -337,14 +318,11 @@ def evaluate_upstream(
             if merge_sha == target_sha:
                 in_latest_ref = True
             else:
-                try:
-                    pr_cmp = json_fetcher(
-                        f"https://api.github.com/repos/{upstream_repo}/compare/"
-                        f"{urllib.parse.quote(merge_sha, safe='')}...{urllib.parse.quote(target_sha, safe='')}"
-                    )
-                    in_latest_ref = str(pr_cmp.get("status") or "") in ("ahead", "identical")
-                except Exception:  # noqa: BLE001
-                    in_latest_ref = False
+                pr_cmp = json_fetcher(
+                    f"https://api.github.com/repos/{upstream_repo}/compare/"
+                    f"{urllib.parse.quote(merge_sha, safe='')}...{urllib.parse.quote(target_sha, safe='')}"
+                )
+                in_latest_ref = pr_cmp["status"] in ("ahead", "identical")
         pr_info = {
             "number": tracking_pr_num,
             "state": str(pr_raw.get("state") or "open"),

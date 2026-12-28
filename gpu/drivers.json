@@ -40,7 +40,7 @@
   "panvk-kirin990": [
     {
       "version": "panvk-kirin990-v1.0.004-oronix.1",
-      "date": "2026-12-28",
+      "date": "2026-12-26",
       "vulkanApiVersion": "1.4.370",
       "recipe": "panvk-kirin990",
       "host": {
@@ -72,7 +72,7 @@
   "panvk-universal": [
     {
       "version": "panvk-kbase-v27.0.0-oronix.3",
-      "date": "2026-12-28",
+      "date": "2026-12-27",
       "vulkanApiVersion": "1.4.370",
       "recipe": "panvk-kbase-hotfix",
       "host": {

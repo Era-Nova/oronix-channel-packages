@@ -32,6 +32,10 @@ jobs:
     name: Check and record new upstream drivers
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # Jobs that commit gpu/drivers.json to main run one at a time.
+    concurrency:
+      group: gpu-drivers-json
+      cancel-in-progress: false
     permissions:
       contents: write
       actions: write

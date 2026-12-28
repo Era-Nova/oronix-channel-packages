@@ -688,7 +688,7 @@ def run_guest_rtld_now_smoke(so_path: Path, report: VerificationReport) -> None:
             report.fail("vk_icdGetInstanceProcAddr(NULL, 'vkCreateInstance') returned NULL")
         else:
             report.details.setdefault("guest", {})["rtldNowOk"] = True
-    except Exception as exc:  # noqa: BLE001
+    except (AttributeError, OSError) as exc:
         report.fail(f"Guest ICD symbol invocation failed: {exc}")
 
 

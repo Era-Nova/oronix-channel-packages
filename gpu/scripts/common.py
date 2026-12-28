@@ -13,9 +13,6 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
-MAX_DOWNLOAD_BYTES = 256 * 1024 * 1024
-MAX_MEMBER_BYTES = 256 * 1024 * 1024
-
 MIN_PT_LOAD_ALIGN = 16384  # 16 KiB pages on Android 15+
 DEFAULT_MAX_GLIBC = (2, 38)
 DEFAULT_MAX_GLIBCXX = (3, 4, 29)
@@ -96,18 +93,17 @@ def archive_members(archive: Path) -> list[str]:
         return sorted(i.name.removeprefix("./") for i in tf.getmembers() if i.isreg())
 
 
+class Rejected(Exception):
+    """An upstream release that cannot be recorded as a driver version."""
+
+
 def read_member(archive: Path, member: str) -> bytes:
     if zipfile.is_zipfile(archive):
         with zipfile.ZipFile(archive) as zf:
-            info = zf.getinfo(member)
-            if info.file_size > MAX_MEMBER_BYTES:
-                raise ValueError(f"{member} in {archive.name} is {info.file_size} bytes")
-            return zf.read(info)
+            return zf.read(member)
     with tarfile.open(archive, "r:*") as tf:
         for info in tf.getmembers():
             if info.isreg() and info.name.removeprefix("./") == member:
-                if info.size > MAX_MEMBER_BYTES:
-                    raise ValueError(f"{member} in {archive.name} is {info.size} bytes")
                 fh = tf.extractfile(info)
                 assert fh is not None
                 return fh.read()
