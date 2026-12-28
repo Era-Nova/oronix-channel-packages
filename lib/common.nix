@@ -437,6 +437,8 @@ let
       gsettings-desktop-schemas
       hicolor-icon-theme
       adwaita-icon-theme
+      # The MIME database; a package's own cache in a user profile merges with it through XDG_DATA_DIRS.
+      shared-mime-info
       alsa-pulse-plugin
       nix-ld
       nix-ld-libraries

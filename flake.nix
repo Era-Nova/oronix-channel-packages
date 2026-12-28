@@ -50,7 +50,6 @@
           inherit (pkgs)
             zenity
             mesa-demos
-            shared-mime-info
             llama-cpp-vulkan
             vim
             ;
@@ -133,6 +132,17 @@
         store = lib.mapAttrs (_: item: item.package) store.items;
       };
 
-      checks.${system} = import ./checks.nix { inherit pkgs lib released; };
+      checks.${system} =
+        import ./checks.nix { inherit pkgs lib released; }
+        # A template's packages share one profile, which rejects two packages providing the same file.
+        // lib.mapAttrs' (
+          id: t:
+          lib.nameValuePair "template-${id}-profile" (
+            pkgs.buildEnv {
+              name = "oronix-template-${id}-profile";
+              paths = map (a: store.items.${a}.package or released.packages.${a}) t.packages;
+            }
+          )
+        ) templates;
     };
 }

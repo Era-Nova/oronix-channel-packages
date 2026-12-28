@@ -26,7 +26,7 @@
     name = { en = "KDE File Manager Suite"; zh-CN = "KDE 文件管理完整套件"; };
     description = { en = "Pre-installs Dolphin file manager, kdialog native Linux file dialogs, default MIME associations, thumbnails/KIO plugins, and Breeze icons out of the box."; zh-CN = "预装 Dolphin 文件管理器、kdialog 原生 Linux 文件对话框及默认应用关联、MIME 数据库、缩略图/协议扩展与 Breeze 图标，开箱即用。"; };
     instanceName = "KDE Desktop";
-    packages = [ "dolphin" "kdialog" "kde-cli-tools" "shared-mime-info" "kio-extras" "breeze-icons" ];
+    packages = [ "dolphin" "kdialog" "kde-cli-tools" "kio-extras" "breeze-icons" ];
   };
   gpu-benchmark = {
     base = "desktop";
