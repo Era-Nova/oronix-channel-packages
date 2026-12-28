@@ -21,15 +21,26 @@ CI updates it after the channel has been pushed and fetched back with only the c
 cache.nixos.org keys trusted. The pointer is not signed; the client trusts the root only through
 its signature and rejects older `seq` values.
 
+## Following nixpkgs
+
+A daily run moves the `nixpkgs` pin forward to the newest revision the
+[nixpkgs index channel](https://github.com/Era-Nova/oronix-channel-nixpkgs-index) has published, then
+builds, publishes and commits it like any push. Clients that follow the index therefore install
+packages no older than the bases.
+
 ## Layout of the channel root
 
 ```
-channel.json    { schemaVersion, channel, seq, system }
+channel.json    { schemaVersion, channel, seq, system, glibc }
 outputs.json    attribute → store path, fetched separately from the channel
 store.json      featured store items (store.nix) with categories
 templates.json  instance templates (templates.nix)
 compat.json     app compatibility rules (compat.nix)
 ```
+
+`glibc` is the `major.minor` glibc of the pinned nixpkgs. A client keeps an instance on its current
+base while an installed package runs on an older glibc, since the base's graphics driver is loaded
+into that package's programs.
 
 Store items and templates are keyed by their attribute name. A store item carries its store
 path; an unfree item also carries its `.drv`, since no binary cache serves it and the client

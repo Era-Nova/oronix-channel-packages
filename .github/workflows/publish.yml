@@ -5,12 +5,15 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * *"
 
 permissions:
   contents: read
 
 env:
   CACHE: oronix-channel-packages
+  INDEX_REPO: Era-Nova/oronix-channel-nixpkgs-index
   SYSTEM: aarch64-linux
   CHANNEL_KEY: oronix-channel-packages.cachix.org-1:Kh+eXrNUup8YnJEG3eH+rZvBWPdVfy2NkOmmUH67UWM=
   NIXOS_KEY: cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
@@ -35,10 +38,41 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipPush: true
 
+      # Scheduled runs move nixpkgs forward to the newest revision the index channel has published, so clients
+      # following the index never run packages older than the bases. Nothing to follow ends the run.
+      - name: Follow nixpkgs
+        if: github.event_name == 'schedule'
+        run: |
+          set -euo pipefail
+          idx="$RUNNER_TEMP/index"
+          git clone -q --depth 1 --branch pointer "https://github.com/$INDEX_REPO.git" "$idx"
+          latest=$(cat "$idx/$SYSTEM/latest")
+          rev=""
+          for f in "$idx/$SYSTEM"/*; do
+            name=${f##*/}
+            if [ "$name" != latest ] && [ "$(cat "$f")" = "$latest" ]; then rev=$name; fi
+          done
+          [ -n "$rev" ] || { echo "index latest has no revision file" >&2; exit 1; }
+          cur=$(python3 -c 'import json; print(json.load(open("flake.lock"))["nodes"]["nixpkgs"]["locked"]["rev"])')
+          cur_time=$(python3 -c 'import json; print(json.load(open("flake.lock"))["nodes"]["nixpkgs"]["locked"]["lastModified"])')
+          new_time=$(nix flake metadata --json "github:NixOS/nixpkgs/$rev" | python3 -c 'import json,sys; print(json.load(sys.stdin)["lastModified"])')
+          if [ "$rev" = "$cur" ] || [ "$new_time" -le "$cur_time" ]; then
+            echo "FOLLOW=none" >> "$GITHUB_ENV"
+            echo "nixpkgs $cur is current" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          sed -i "s|github:NixOS/nixpkgs/$cur|github:NixOS/nixpkgs/$rev|" flake.nix
+          nix flake lock
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
+            commit -qm "Follow nixpkgs ${rev:0:12} from the index channel" flake.nix flake.lock
+          echo "nixpkgs $cur -> $rev" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Check
+        if: env.FOLLOW != 'none'
         run: nix flake check -L
 
       - name: Build
+        if: env.FOLLOW != 'none'
         run: |
           set -euo pipefail
           channel=$(nix build --no-link --print-out-paths .#channel)
@@ -66,7 +100,7 @@ jobs:
           echo "CHANNEL=$channel" >> "$GITHUB_ENV"
 
       - name: Push
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && env.FOLLOW != 'none'
         env:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
           CACHIX_SIGNING_KEY: ${{ secrets.CACHIX_SIGNING_KEY }}
@@ -77,7 +111,7 @@ jobs:
 
       # Fetches the channel the way a client does before the pointer advertises it.
       - name: Client fetch
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && env.FOLLOW != 'none'
         run: |
           set -euo pipefail
           client="local?root=$RUNNER_TEMP/client"
@@ -91,7 +125,7 @@ jobs:
           xargs nix build "${opts[@]}" < "$RUNNER_TEMP/drvs"
 
       - name: Publish pointer
-        if: github.event_name == 'push'
+        if: (github.event_name == 'push' || github.event_name == 'schedule') && env.FOLLOW != 'none'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -104,3 +138,9 @@ jobs:
             commit -qm "$SYSTEM: $CHANNEL"
           git -C "$dir" push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" pointer
           echo "pointer: $CHANNEL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Push the nixpkgs bump
+        if: github.event_name == 'schedule' && env.FOLLOW != 'none'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: git push -q "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" HEAD:main

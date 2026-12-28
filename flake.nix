@@ -100,6 +100,8 @@
         channel = "packages";
         seq = self.lastModified;
         inherit system;
+        # Clients keep an instance on its base while an installed package runs on an older glibc.
+        glibc = lib.versions.majorMinor pkgs.glibc.version;
       };
 
       # runCommand keeps the channel root input-addressed, so clients accept it only with the channel signature.
