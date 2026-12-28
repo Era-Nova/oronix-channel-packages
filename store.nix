@@ -361,62 +361,6 @@
       categories = [ "tools" ];
       tags = [ "opengl" "gpu" "benchmark" "zink" ];
     };
-    preset-starter = {
-      package = packages.preset-starter;
-      name = { en = "Starter Desktop Preset"; zh-CN = "桌面入门套件预设"; };
-      description = { en = "Lightweight all-FOSS beginner bundle: Niri Desktop, Kitty, PDF Arranger, GNOME Text Editor, zenity native Linux file dialogs, fastfetch, htop, vulkan-tools, and Oronix Doctor."; zh-CN = "轻量全开源入门套件包：Niri 桌面、Kitty、PDF Arranger、GNOME 文本编辑器、zenity 原生 Linux 文件对话框、fastfetch、htop、vulkan-tools 与 Oronix 系统体检。"; };
-      categories = [ "oronix" ];
-      tags = [ "preset" "starter" "desktop" "niri" "bundle" "oronix" ];
-    };
-    preset-niri = {
-      package = packages.preset-niri;
-      name = { en = "Niri Desktop Preset"; zh-CN = "Niri 卷轴桌面预设"; };
-      description = { en = "Minimal horizontal scrolling desktop bundle: Niri Desktop (oronix-wm-niri), Foot Wayland terminal, zenity native file dialogs, and wl-clipboard."; zh-CN = "轻量横向卷轴桌面套件包：Niri 桌面（oronix-wm-niri）、Foot 原生 Wayland 终端、zenity 文件对话框与 wl-clipboard。"; };
-      categories = [ "oronix" ];
-      tags = [ "preset" "desktop" "niri" "wm" "oronix" ];
-    };
-    preset-gpu-benchmark = {
-      package = packages.preset-gpu-benchmark;
-      name = { en = "GPU Benchmark Preset"; zh-CN = "GPU 基准测试预设"; };
-      description = { en = "All-in-one Vulkan/OpenGL test bundle with vkmark, glmark2, mesa-demos, vulkan-tools, oronix-gpu-info, and Oronix Doctor."; zh-CN = "一站式 Vulkan/OpenGL 测试包：包含 vkmark、glmark2、mesa-demos、vulkan-tools、oronix-gpu-info 与 Oronix 系统体检。"; };
-      categories = [ "oronix" ];
-      tags = [ "preset" "gpu" "benchmark" "vulkan" ];
-    };
-    preset-dev = {
-      package = packages.preset-dev;
-      name = { en = "Dev Workspace Preset"; zh-CN = "开发工作站预设"; };
-      description = { en = "Curated coding bundle combining VSCodium, Zed Editor, Git, ripgrep, fd, Foot terminal, and zenity native Linux file dialogs."; zh-CN = "精选开发套件包：VSCodium、Zed 编辑器、Git、ripgrep、fd、Foot 终端与 zenity 原生 Linux 文件对话框。"; };
-      categories = [ "oronix" ];
-      tags = [ "preset" "dev" "ide" "oronix" ];
-    };
-    preset-creative = {
-      package = packages.preset-creative;
-      name = { en = "Creative Suite Preset"; zh-CN = "创意设计套件预设"; };
-      description = { en = "3D and digital painting preset bundling Blender, Krita, and Breeze icons."; zh-CN = "3D 与数字绘画预设包，内置 Blender、Krita 与 Breeze 图标集。"; };
-      categories = [ "oronix" ];
-      tags = [ "preset" "creative" "blender" "krita" ];
-    };
-    preset-kde = {
-      package = packages.preset-kde;
-      name = { en = "KDE File Manager Preset"; zh-CN = "KDE 文件管理预设"; };
-      description = { en = "Complete Dolphin file manager environment with kdialog native Linux file dialogs, KIO plugins, MIME database, and Breeze icons."; zh-CN = "完整的 Dolphin 文件管理套件，包含 kdialog 原生 Linux 文件对话框、KIO 扩展、MIME 数据库与 Breeze 图标。"; };
-      categories = [ "oronix" ];
-      tags = [ "preset" "kde" "dolphin" "files" ];
-    };
-    preset-vulkan-ai = {
-      package = packages.preset-vulkan-ai;
-      name = { en = "Local Vulkan AI Preset"; zh-CN = "本地 Vulkan AI 预设"; };
-      description = { en = "Run local GGUF LLMs with llama.cpp Vulkan, vulkan-tools, curl, and Oronix AI WebUI helpers."; zh-CN = "本地 Vulkan 大模型推理预设，集成 llama.cpp Vulkan、vulkan-tools 与 Oronix AI WebUI 助手。"; };
-      categories = [ "oronix" ];
-      tags = [ "preset" "ai" "llm" "vulkan" ];
-    };
-    preset-box64-wine = {
-      package = packages.preset-box64-wine;
-      name = { en = "Windows Apps Preset (Box64 + Wine)"; zh-CN = "Windows 应用预设 (Box64 + Wine)"; };
-      description = { en = "Experimental ARM64 Windows compatibility bundle with Box64, x86_64 Wine WoW64, DXVK, and DejaVu fonts."; zh-CN = "实验性 ARM64 Windows 兼容预设，包含 Box64、x86_64 Wine WoW64、DXVK 与 DejaVu 字体。"; };
-      categories = [ "oronix" ];
-      tags = [ "preset" "wine" "box64" "windows" "arm64" ];
-    };
     box64-wine = {
       package = packages.box64-wine;
       name = { en = "Box64 + Wine + DXVK Runtime"; zh-CN = "Box64 + Wine + DXVK 运行时"; };

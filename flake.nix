@@ -23,36 +23,45 @@
       common = import ./lib/common.nix { inherit lib; };
 
       # Built in CI and served from the channel cache, so clients only substitute.
-      substitutable = drv: drv.overrideAttrs (_: { allowSubstitutes = true; });
+      substitutable = lib.mapAttrsRecursiveCond (as: !lib.isDerivation as) (
+        _: drv: drv.overrideAttrs (_: { allowSubstitutes = true; })
+      );
 
-      packages = {
-        fonts-conf = import ./pkgs/fonts-conf.nix { inherit pkgs; };
-        doctor = import ./pkgs/doctor { inherit pkgs lib; };
-        gpu-tools = import ./pkgs/gpu-tools.nix { inherit pkgs lib; };
-        ai-tools = import ./pkgs/ai-tools.nix { inherit pkgs lib; };
-        wm-niri = inputs.wm-niri.packages.${system}.default;
-        box64-wine = import ./pkgs/box64-wine.nix { inherit pkgs pkgsX86 lib; };
-        steam-arm64 = import ./pkgs/steam-arm64.nix { inherit pkgs lib; };
-      }
-      // import ./pkgs/presets {
-        inherit pkgs;
-        inherit (packages)
-          doctor
-          gpu-tools
-          ai-tools
-          wm-niri
-          box64-wine
-          steam-arm64
-          ;
-      };
-
-      released = lib.mapAttrsRecursiveCond (as: !lib.isDerivation as) (_: substitutable) {
+      built = substitutable {
         core = pkgs.buildEnv {
           name = "oronix-core";
           paths = common.mkCorePackages pkgs;
         };
         bases = import ./lib/bases.nix { inherit pkgs lib; };
-        inherit packages;
+        packages = {
+          fonts-conf = import ./pkgs/fonts-conf.nix { inherit pkgs; };
+          doctor = import ./pkgs/doctor { inherit pkgs lib; };
+          gpu-tools = import ./pkgs/gpu-tools.nix { inherit pkgs lib; };
+          ai-tools = import ./pkgs/ai-tools.nix { inherit pkgs lib; };
+          wm-niri = inputs.wm-niri.packages.${system}.default;
+          box64-wine = import ./pkgs/box64-wine.nix { inherit pkgs pkgsX86 lib; };
+          steam-arm64 = import ./pkgs/steam-arm64.nix { inherit pkgs lib; };
+        };
+      };
+
+      released = built // {
+        # nixpkgs packages that templates install beside store items, substituted from cache.nixos.org.
+        packages = built.packages // {
+          inherit (pkgs)
+            zenity
+            mesa-demos
+            shared-mime-info
+            llama-cpp-vulkan
+            vim
+            ;
+          inherit (pkgs.kdePackages)
+            kdialog
+            kde-cli-tools
+            kio-extras
+            breeze-icons
+            ;
+          dejavu-fonts = pkgs.dejavu_fonts;
+        };
       };
 
       # Store paths without string context: fetching the channel does not pull what it lists.
@@ -78,8 +87,13 @@
 
       templates = lib.mapAttrs (
         id: t:
-        assert lib.assertMsg (released.packages ? ${t.package}) "template ${id}: no package ${t.package}";
-        t
+        lib.foldl' (
+          t: attr:
+          assert lib.assertMsg (
+            store.items ? ${attr} || released.packages ? ${attr}
+          ) "template ${id}: no package ${attr}";
+          t
+        ) t t.packages
       ) (import ./templates.nix);
 
       channelJson = builtins.toJSON {

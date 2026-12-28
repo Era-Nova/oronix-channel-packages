@@ -33,8 +33,9 @@ compat.json     app compatibility rules (compat.nix)
 
 Store items and templates are keyed by their attribute name. A store item carries its store
 path; an unfree item also carries its `.drv`, since no binary cache serves it and the client
-builds it locally without evaluation. A template names its package by its attribute under
-`packages` in `outputs.json`.
+builds it locally without evaluation. A template lists the packages it installs by attribute
+name, each a store item or an attribute under `packages` in `outputs.json`; the client installs
+them as separate profile elements.
 
 Attributes in `outputs.json`:
 
@@ -42,7 +43,7 @@ Attributes in `outputs.json`:
 core                     the environment the seed installs; every base includes it
 bases.cli.{runtime,config}
 bases.desktop.{runtime,config,fonts-conf,opengl-driver}
-packages.<name>          Oronix packages and presets offered in the store
+packages.<name>          Oronix packages, and the nixpkgs packages templates install
 ```
 
 `packages.wm-niri` is built from `wm/oronix-wm-niri` of the Oronix release pinned in `flake.lock`;
