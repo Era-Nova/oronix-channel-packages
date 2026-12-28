@@ -11,7 +11,6 @@ let
   box64A64Libs = pkgs.buildEnv {
     name = "oronix-box64-a64-libs";
     pathsToLink = [ "/lib" ];
-    ignoreCollisions = true;
     paths = map lib.getLib (
       with pkgs;
       [
@@ -74,7 +73,6 @@ let
   box64X64Libs = pkgs.buildEnv {
     name = "oronix-box64-x64-libs";
     pathsToLink = [ "/lib" ];
-    ignoreCollisions = true;
     paths = [
       pkgsX86.stdenv.cc.cc.lib
       pkgsX86.zlib

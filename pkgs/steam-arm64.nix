@@ -11,7 +11,6 @@ let
   steamArm64Libs = pkgs.buildEnv {
     name = "oronix-steam-arm64-libs";
     pathsToLink = [ "/lib" ];
-    ignoreCollisions = true;
     paths = map lib.getLib (
       with pkgs;
       [
@@ -86,7 +85,6 @@ let
   steamArm64Tools = pkgs.buildEnv {
     name = "oronix-steam-arm64-tools";
     pathsToLink = [ "/bin" ];
-    ignoreCollisions = true;
     paths = map lib.getBin (
       with pkgs;
       [

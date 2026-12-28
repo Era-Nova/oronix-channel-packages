@@ -302,7 +302,6 @@ let
       name = "oronix-nix-ld-libraries";
       pathsToLink = [ "/lib" ];
       extraPrefix = "/share/nix-ld";
-      ignoreCollisions = true;
       paths = map lib.getLib (
         (with pkgs; [
           stdenv.cc.cc
