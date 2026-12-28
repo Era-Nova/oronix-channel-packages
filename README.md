@@ -24,12 +24,18 @@ its signature and rejects older `seq` values.
 ## Layout of the channel root
 
 ```
-channel.json      { schemaVersion, channel, seq, system }
-outputs.json      attribute → store path, fetched separately from the channel
-derivations.json  attribute → .drv, for building locally without evaluation
+channel.json    { schemaVersion, channel, seq, system }
+outputs.json    attribute → store path, fetched separately from the channel
+store.json      featured store items (store.nix) with categories
+templates.json  instance templates (templates.nix)
+compat.json     app compatibility rules (compat.nix)
 ```
 
-Attributes:
+Store items and templates are keyed by their attribute name. A store item carries its store
+path; an unfree item also carries its `.drv`, since no binary cache serves it and the client
+builds it locally without evaluation.
+
+Attributes in `outputs.json`:
 
 ```
 core                     the environment the seed installs; every base includes it

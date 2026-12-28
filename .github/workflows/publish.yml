@@ -42,12 +42,27 @@ jobs:
         run: |
           set -euo pipefail
           channel=$(nix build --no-link --print-out-paths .#channel)
-          leaves='import json,sys
-          def walk(v): return [x for w in v.values() for x in walk(w)] if isinstance(v, dict) else [v]
-          print("\n".join(walk(json.load(open(sys.argv[1])))))'
-          python3 -c "$leaves" "$channel/derivations.json" > "$RUNNER_TEMP/drvs"
-          python3 -c "$leaves" "$channel/outputs.json" > "$RUNNER_TEMP/outs"
-          sed 's/$/^out/' "$RUNNER_TEMP/drvs" | xargs nix build --no-link
+          python3 - "$channel" "$RUNNER_TEMP" <<'PY'
+          import json, sys
+          root, tmp = sys.argv[1], sys.argv[2]
+          def walk(v, path):
+              if isinstance(v, dict):
+                  for k, w in v.items():
+                      yield from walk(w, path + [k])
+              else:
+                  yield path, v
+          released = list(walk(json.load(open(f"{root}/outputs.json")), []))
+          items = json.load(open(f"{root}/store.json"))["items"]
+          with open(f"{tmp}/attrs", "w") as f:
+              f.writelines(f".#{'.'.join(p)}\n" for p, _ in released)
+          with open(f"{tmp}/outs", "w") as f:
+              f.writelines(f"{o}\n" for _, o in released)
+              f.writelines(f"{i['out']}\n" for i in items.values() if not i["unfree"])
+          with open(f"{tmp}/unfree", "w") as f:
+              f.writelines(f".#store.{k}\n" for k, i in items.items() if i["unfree"])
+          PY
+          xargs nix build --no-link < "$RUNNER_TEMP/attrs"
+          xargs nix path-info --derivation < "$RUNNER_TEMP/unfree" > "$RUNNER_TEMP/drvs"
           echo "CHANNEL=$channel" >> "$GITHUB_ENV"
 
       - name: Push
@@ -57,7 +72,7 @@ jobs:
           CACHIX_SIGNING_KEY: ${{ secrets.CACHIX_SIGNING_KEY }}
         run: |
           set -euo pipefail
-          cachix push "$CACHE" "$CHANNEL" $(cat "$RUNNER_TEMP/outs")
+          cachix push "$CACHE" "$CHANNEL" $(xargs nix path-info < "$RUNNER_TEMP/attrs")
           xargs nix-store -qR < "$RUNNER_TEMP/drvs" | grep '\.drv$' | cachix push "$CACHE"
 
       # Fetches the channel the way a client does before the pointer advertises it.
@@ -66,13 +81,14 @@ jobs:
         run: |
           set -euo pipefail
           client="local?root=$RUNNER_TEMP/client"
-          opts=(--store "$client" --max-jobs 0 --no-link
-            --option substituters "https://$CACHE.cachix.org https://cache.nixos.org"
-            --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY")
+          trust=(--option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY")
+          opts=(--store "$client" --max-jobs 0 --no-link "${trust[@]}"
+            --option substituters "https://$CACHE.cachix.org https://cache.nixos.org")
           nix build "${opts[@]}" "$CHANNEL"
           nix path-info --store "$client" --json --json-format 1 "$CHANNEL" \
             | python3 -c 'import json,sys; assert next(iter(json.load(sys.stdin).values()))["ca"] is None'
           xargs nix build "${opts[@]}" < "$RUNNER_TEMP/outs"
+          xargs nix copy "${trust[@]}" --from "https://$CACHE.cachix.org" --to "$client" < "$RUNNER_TEMP/drvs"
 
       - name: Publish pointer
         if: github.event_name == 'push'

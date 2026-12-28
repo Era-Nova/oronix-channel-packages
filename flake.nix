@@ -15,6 +15,10 @@
       system = "aarch64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
       pkgsX86 = nixpkgs.legacyPackages.x86_64-linux;
+      pkgsUnfree = import nixpkgs {
+        inherit system;
+        config.allowUnfree = true;
+      };
       lib = nixpkgs.lib;
       common = import ./lib/common.nix { inherit lib; };
 
@@ -52,11 +56,29 @@
       };
 
       # Store paths without string context: fetching the channel does not pull what it lists.
-      pathsOf =
-        attr:
-        lib.mapAttrsRecursiveCond (as: !lib.isDerivation as) (
-          _: drv: builtins.unsafeDiscardStringContext drv.${attr}
-        ) released;
+      outPath = drv: builtins.unsafeDiscardStringContext drv.outPath;
+
+      store = import ./store.nix {
+        inherit pkgs pkgsUnfree;
+        inherit (released) packages;
+      };
+      # Unfree packages are not on any binary cache; clients build them from the listed derivation.
+      storeItem =
+        item:
+        let
+          unfree = lib.any (l: !(l.free or true)) (lib.toList (item.package.meta.license or [ ]));
+        in
+        {
+          inherit (item) name description categories tags;
+          inherit unfree;
+          version = lib.getVersion item.package;
+          out = outPath item.package;
+        }
+        // lib.optionalAttrs unfree { drv = builtins.unsafeDiscardStringContext item.package.drvPath; };
+
+      templates = lib.mapAttrs (_: t: t // { package = outPath t.package; }) (
+        import ./templates.nix { inherit (released) packages; }
+      );
 
       channelJson = builtins.toJSON {
         schemaVersion = 1;
@@ -68,14 +90,21 @@
       # runCommand keeps the channel root input-addressed, so clients accept it only with the channel signature.
       channel = pkgs.runCommand "oronix-channel-packages" {
         inherit channelJson;
-        outputsJson = builtins.toJSON (pathsOf "outPath");
-        derivationsJson = builtins.toJSON (pathsOf "drvPath");
-        passAsFile = [ "channelJson" "outputsJson" "derivationsJson" ];
+        outputsJson = builtins.toJSON (lib.mapAttrsRecursiveCond (as: !lib.isDerivation as) (_: outPath) released);
+        storeJson = builtins.toJSON {
+          inherit (store) categories;
+          items = lib.mapAttrs (_: storeItem) store.items;
+        };
+        templatesJson = builtins.toJSON templates;
+        compatJson = builtins.toJSON (import ./compat.nix);
+        passAsFile = [ "channelJson" "outputsJson" "storeJson" "templatesJson" "compatJson" ];
       } ''
         mkdir -p "$out"
         cp "$channelJsonPath" "$out/channel.json"
         cp "$outputsJsonPath" "$out/outputs.json"
-        cp "$derivationsJsonPath" "$out/derivations.json"
+        cp "$storeJsonPath" "$out/store.json"
+        cp "$templatesJsonPath" "$out/templates.json"
+        cp "$compatJsonPath" "$out/compat.json"
       '';
     in
     {
@@ -84,7 +113,9 @@
         default = channel;
       };
 
-      legacyPackages.${system} = released;
+      legacyPackages.${system} = released // {
+        store = lib.mapAttrs (_: item: item.package) store.items;
+      };
 
       checks.${system} = import ./checks.nix { inherit pkgs lib released; };
     };
