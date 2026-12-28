@@ -1,0 +1,93 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CACHE: oronix-channel-packages
+  CHANNEL_KEY: oronix-channel-packages.cachix.org-1:Kh+eXrNUup8YnJEG3eH+rZvBWPdVfy2NkOmmUH67UWM=
+  NIXOS_KEY: cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: cachix/install-nix-action@v32
+        with:
+          github_access_token: ${{ secrets.GITHUB_TOKEN }}
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - uses: cachix/cachix-action@v18
+        with:
+          name: ${{ env.CACHE }}
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          skipPush: true
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          {
+            echo "CHANNEL=$(nix build --no-link --print-out-paths .#channel)"
+            echo "CORE=$(nix build --no-link --print-out-paths .#core)"
+            echo "CORE_DRV=$(nix path-info --derivation .#core)"
+          } >> "$GITHUB_ENV"
+
+      - name: Push
+        if: github.event_name != 'pull_request'
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          CACHIX_SIGNING_KEY: ${{ secrets.CACHIX_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          cachix push "$CACHE" "$CHANNEL" "$CORE"
+          nix-store -qR "$CORE_DRV" | grep '\.drv$' | cachix push "$CACHE"
+          echo "drv closure: $(nix-store -qR "$CORE_DRV" | grep -c '\.drv$') files, $(nix-store -qR "$CORE_DRV" | grep '\.drv$' | xargs du -cb | tail -1 | cut -f1) bytes"
+          echo "channel: $CHANNEL" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Client fetch
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          url="https://$CACHE.cachix.org"
+          echo "--- channel narinfo"
+          curl -fsS "$url/$(basename "$CHANNEL" | cut -c1-32).narinfo" | grep -E '^(StorePath|CA|Sig):'
+
+          subs="--option substituters $url https://cache.nixos.org"
+          client="local?root=$RUNNER_TEMP/client"
+          nix build --store "$client" $subs --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY" \
+            --max-jobs 0 --no-link "$CHANNEL"
+          nix path-info --store "$client" --json --json-format 1 "$CHANNEL" \
+            | python3 -c 'import json,sys; d=next(iter(json.load(sys.stdin).values())); assert d["ca"] is None, d["ca"]; print("channel root ca:", d["ca"])'
+          core=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["core"])' "$RUNNER_TEMP/client$CHANNEL/outputs.json")
+          test "$core" = "$CORE"
+          nix build --store "$client" $subs --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY" \
+            --max-jobs 0 --no-link "$core"
+          echo "core substituted: $core"
+
+          echo "--- channel rejected when only cache.nixos.org is trusted"
+          if nix build --store "local?root=$RUNNER_TEMP/untrusted" $subs --option trusted-public-keys "$NIXOS_KEY" \
+               --max-jobs 0 --no-link "$CHANNEL" 2>&1 | tail -2; then
+            echo "channel accepted without the channel key" >&2; exit 1
+          fi
+
+      - name: Build core from its derivation without evaluation
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          drvstore="local?root=$RUNNER_TEMP/drv"
+          nix copy --from "https://$CACHE.cachix.org" --to "$drvstore" \
+            --option trusted-public-keys "$CHANNEL_KEY" "$CORE_DRV"
+          # Only cache.nixos.org: core itself is not substitutable here, so it is built locally.
+          out=$(nix build --store "$drvstore" --option substituters https://cache.nixos.org \
+            --option trusted-public-keys "$NIXOS_KEY" --no-link --print-out-paths "$CORE_DRV^out")
+          test "$out" = "$CORE"
+          echo "built from drv: $out"
