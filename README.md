@@ -37,6 +37,7 @@ store.json      featured store items (store.nix) with categories
 templates.json  instance templates (templates.nix)
 compat.json     app compatibility rules (compat.nix)
 mirrors.json    Nix mirrors, GitHub accelerators and default mirrors (mirrors.nix); the app ships the copy built at release
+gpu.json        GPU device rules, driver families, lines and their driver versions (gpu/, gpu.nix)
 ```
 
 `glibc` is the `major.minor` glibc of the pinned nixpkgs. A client keeps an instance on its current
@@ -56,12 +57,32 @@ core                     the environment the seed installs; every base includes 
 bases.cli.{runtime,config}
 bases.desktop.{runtime,config,fonts-conf,opengl-driver}
 packages.<name>          Oronix packages, and the nixpkgs packages templates install
+gpu.<line>.<version>.{host,guest}   GPU driver builds (see below)
 ```
 
 `packages.wm-niri` is built from `wm/oronix-wm-niri` of the Oronix release pinned in `flake.lock`;
 `nix flake update wm-niri` moves it to a newer release.
 
 The root is input-addressed, so a client accepts it only with the channel signature.
+
+## GPU drivers
+
+`gpu/` holds the data `gpu.json` is built from: `families.json`, `lines.json`, `quirks.json`,
+`devices.json` (device rules, first match wins) and `drivers.json`, the versions of each driver line
+with the verified driver ZIP each is built from. `faults.json` only feeds the compatibility docs.
+
+A driver version is a store path, served from the channel cache like any package:
+
+```
+host    <out>/lib/<family.hostLibPrefix>.so                Android library the compositor loads
+guest   <out>/share/vulkan/icd.d/<family.icdFileName>      Vulkan ICD manifest naming <out>/lib/<family.guestLibName>
+```
+
+The guest library is linked against the channel's nixpkgs, so its dependencies and glibc are its
+own closure. In `gpu.json` each line lists its versions newest first under `versions`, each with
+`version`, `date`, `vulkanApiVersion`, `minHostVersionCode` and the `host` and/or `guest` it provides
+(`host` also carries `minApi` and `needsLibHardware`). Removing a version from `drivers.json`
+withdraws it. `outputs.json` lists the same store paths under `gpu.<line>.<version>.{host,guest}`.
 
 ## Contributing packages
 

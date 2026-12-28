@@ -21,6 +21,7 @@
       };
       lib = nixpkgs.lib;
       common = import ./lib/common.nix { inherit lib; };
+      gpu = import ./gpu.nix { inherit pkgs lib; };
 
       # Built in CI and served from the channel cache, so clients only substitute.
       substitutable = lib.mapAttrsRecursiveCond (as: !lib.isDerivation as) (
@@ -42,6 +43,7 @@
           box64-wine = import ./pkgs/box64-wine.nix { inherit pkgs pkgsX86 lib; };
           steam-arm64 = import ./pkgs/steam-arm64.nix { inherit pkgs lib; };
         };
+        gpu = gpu.drivers;
       };
 
       released = built // {
@@ -134,7 +136,8 @@
         templatesJson = builtins.toJSON templates;
         compatJson = builtins.toJSON (import ./compat.nix);
         mirrorsJson = builtins.toJSON mirrors;
-        passAsFile = [ "channelJson" "outputsJson" "storeJson" "templatesJson" "compatJson" "mirrorsJson" ];
+        gpuJson = builtins.toJSON gpu.json;
+        passAsFile = [ "channelJson" "outputsJson" "storeJson" "templatesJson" "compatJson" "mirrorsJson" "gpuJson" ];
       } ''
         mkdir -p "$out"
         cp "$channelJsonPath" "$out/channel.json"
@@ -143,6 +146,7 @@
         cp "$templatesJsonPath" "$out/templates.json"
         cp "$compatJsonPath" "$out/compat.json"
         cp "$mirrorsJsonPath" "$out/mirrors.json"
+        cp "$gpuJsonPath" "$out/gpu.json"
       '';
     in
     {
