@@ -176,7 +176,9 @@ jobs:
         run: |
           set -euo pipefail
           EXTRA_PATH="$NDK_BIN:$PATH"
-          PC_LIBDIR="[]"
+          # pkg-config finds only the Android libraries built here, never the build machine's.
+          mkdir -p "$WORK/android-pkgconfig"
+          PC_LIBDIR="['$WORK/android-pkgconfig']"
           if [ "$KIND" = "panvk" ]; then
             cat > "$WORK/host-llvm18.native.ini" <<'EOF'
           [binaries]
