@@ -9,6 +9,18 @@ Public signing key:
 oronix-channel-packages.cachix.org-1:Kh+eXrNUup8YnJEG3eH+rZvBWPdVfy2NkOmmUH67UWM=
 ```
 
+## Pointer
+
+The `pointer` branch holds one file per system with the store path of the latest channel root:
+
+```
+https://raw.githubusercontent.com/Era-Nova/oronix-channel-packages/pointer/aarch64-linux
+```
+
+CI updates it after the channel has been pushed and fetched back with only the channel and
+cache.nixos.org keys trusted. The pointer is not signed; the client trusts the root only through
+its signature and rejects older `seq` values.
+
 ## Layout of the channel root
 
 ```

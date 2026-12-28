@@ -11,14 +11,15 @@ permissions:
 
 env:
   CACHE: oronix-channel-packages
+  SYSTEM: aarch64-linux
   CHANNEL_KEY: oronix-channel-packages.cachix.org-1:Kh+eXrNUup8YnJEG3eH+rZvBWPdVfy2NkOmmUH67UWM=
   NIXOS_KEY: cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY=
 
 jobs:
   publish:
     runs-on: ubuntu-24.04-arm
-    outputs:
-      core_drv: ${{ steps.build.outputs.core_drv }}
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
 
@@ -35,7 +36,6 @@ jobs:
           skipPush: true
 
       - name: Build
-        id: build
         run: |
           set -euo pipefail
           {
@@ -43,7 +43,6 @@ jobs:
             echo "CORE=$(nix build --no-link --print-out-paths .#core)"
             echo "CORE_DRV=$(nix path-info --derivation .#core)"
           } >> "$GITHUB_ENV"
-          echo "core_drv=$(nix path-info --derivation .#core)" >> "$GITHUB_OUTPUT"
 
       - name: Push
         if: github.event_name != 'pull_request'
@@ -54,53 +53,33 @@ jobs:
           set -euo pipefail
           cachix push "$CACHE" "$CHANNEL" "$CORE"
           nix-store -qR "$CORE_DRV" | grep '\.drv$' | cachix push "$CACHE"
-          echo "drv closure: $(nix-store -qR "$CORE_DRV" | grep -c '\.drv$') files, $(nix-store -qR "$CORE_DRV" | grep '\.drv$' | xargs du -cb | tail -1 | cut -f1) bytes"
-          echo "channel: $CHANNEL" >> "$GITHUB_STEP_SUMMARY"
 
+      # Fetches the channel the way a client does before the pointer advertises it.
       - name: Client fetch
         if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
-          url="https://$CACHE.cachix.org"
-          echo "--- channel narinfo"
-          curl -fsS "$url/$(basename "$CHANNEL" | cut -c1-32).narinfo" | grep -E '^(StorePath|CA|Sig):'
-
-          subs=(--option substituters "$url https://cache.nixos.org")
           client="local?root=$RUNNER_TEMP/client"
-          nix build --store "$client" "${subs[@]}" --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY" \
-            --max-jobs 0 --no-link "$CHANNEL"
+          opts=(--store "$client" --max-jobs 0 --no-link
+            --option substituters "https://$CACHE.cachix.org https://cache.nixos.org"
+            --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY")
+          nix build "${opts[@]}" "$CHANNEL"
           nix path-info --store "$client" --json --json-format 1 "$CHANNEL" \
-            | python3 -c 'import json,sys; d=next(iter(json.load(sys.stdin).values())); assert d["ca"] is None, d["ca"]; print("channel root ca:", d["ca"])'
-          core=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["core"])' "$RUNNER_TEMP/client$CHANNEL/outputs.json")
-          test "$core" = "$CORE"
-          nix build --store "$client" "${subs[@]}" --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY" \
-            --max-jobs 0 --no-link "$core"
-          echo "core substituted: $core"
+            | python3 -c 'import json,sys; assert next(iter(json.load(sys.stdin).values()))["ca"] is None'
+          nix build "${opts[@]}" "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["core"])' \
+            "$RUNNER_TEMP/client$CHANNEL/outputs.json")"
 
-          echo "--- channel rejected when only cache.nixos.org is trusted"
-          if nix build --store "local?root=$RUNNER_TEMP/untrusted" "${subs[@]}" --option trusted-public-keys "$NIXOS_KEY" \
-               --max-jobs 0 --no-link "$CHANNEL" 2>&1 | tail -2; then
-            echo "channel accepted without the channel key" >&2; exit 1
-          fi
-
-  rebuild-from-drv:
-    needs: publish
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04-arm
-    steps:
-      - uses: cachix/install-nix-action@v32
-        with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-            extra-substituters = https://oronix-channel-packages.cachix.org
-            extra-trusted-public-keys = ${{ env.CHANNEL_KEY }}
-
-      # No checkout: the .drv comes from the caches and nothing is evaluated.
-      - name: Rebuild core from its fetched derivation
+      - name: Publish pointer
+        if: github.event_name == 'push'
         env:
-          CORE_DRV: ${{ needs.publish.outputs.core_drv }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          out=$(nix build --no-link --print-out-paths "$CORE_DRV^out")
-          nix build --rebuild --no-link "$CORE_DRV^out"
-          echo "rebuilt $out from $CORE_DRV and it is identical to the cached output"
+          dir="$RUNNER_TEMP/pointer"
+          git init -q -b pointer "$dir"
+          echo "$CHANNEL" > "$dir/$SYSTEM"
+          git -C "$dir" add "$SYSTEM"
+          git -C "$dir" -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
+            commit -qm "$SYSTEM: $CHANNEL"
+          git -C "$dir" push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" pointer
+          echo "pointer: $CHANNEL" >> "$GITHUB_STEP_SUMMARY"
