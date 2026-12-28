@@ -36,6 +36,7 @@ outputs.json    attribute → store path, fetched separately from the channel
 store.json      featured store items (store.nix) with categories
 templates.json  instance templates (templates.nix)
 compat.json     app compatibility rules (compat.nix)
+mirrors.json    Nix mirrors, GitHub accelerators and default mirrors (mirrors.nix); the app ships the copy built at release
 ```
 
 `glibc` is the `major.minor` glibc of the pinned nixpkgs. A client keeps an instance on its current
