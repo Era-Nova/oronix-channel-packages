@@ -17,6 +17,8 @@ env:
 jobs:
   publish:
     runs-on: ubuntu-24.04-arm
+    outputs:
+      core_drv: ${{ steps.build.outputs.core_drv }}
     steps:
       - uses: actions/checkout@v7
 
@@ -33,6 +35,7 @@ jobs:
           skipPush: true
 
       - name: Build
+        id: build
         run: |
           set -euo pipefail
           {
@@ -40,6 +43,7 @@ jobs:
             echo "CORE=$(nix build --no-link --print-out-paths .#core)"
             echo "CORE_DRV=$(nix path-info --derivation .#core)"
           } >> "$GITHUB_ENV"
+          echo "core_drv=$(nix path-info --derivation .#core)" >> "$GITHUB_OUTPUT"
 
       - name: Push
         if: github.event_name != 'pull_request'
@@ -79,14 +83,24 @@ jobs:
             echo "channel accepted without the channel key" >&2; exit 1
           fi
 
-      - name: Build core from its derivation without evaluation
-        if: github.event_name != 'pull_request'
+  rebuild-from-drv:
+    needs: publish
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: cachix/install-nix-action@v32
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            extra-substituters = https://oronix-channel-packages.cachix.org
+            extra-trusted-public-keys = ${{ env.CHANNEL_KEY }}
+
+      # No checkout: the .drv comes from the caches and nothing is evaluated.
+      - name: Rebuild core from its fetched derivation
+        env:
+          CORE_DRV: ${{ needs.publish.outputs.core_drv }}
         run: |
           set -euo pipefail
-          drvstore="local?root=$RUNNER_TEMP/drv"
-          nix-store --store "$drvstore" --option substituters "https://$CACHE.cachix.org https://cache.nixos.org" \
-            --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY" -r "$CORE_DRV"
-          # Builds core again from the fetched .drv and compares it with the substituted output.
-          nix build --store "$drvstore" --option substituters https://cache.nixos.org \
-            --option trusted-public-keys "$NIXOS_KEY" --rebuild --no-link "$CORE_DRV^out"
-          echo "rebuilt from drv and identical: $CORE"
+          out=$(nix build --no-link --print-out-paths "$CORE_DRV^out")
+          nix build --rebuild --no-link "$CORE_DRV^out"
+          echo "rebuilt $out from $CORE_DRV and it is identical to the cached output"
