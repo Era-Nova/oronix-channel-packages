@@ -86,8 +86,7 @@ jobs:
           drvstore="local?root=$RUNNER_TEMP/drv"
           nix-store --store "$drvstore" --option substituters "https://$CACHE.cachix.org https://cache.nixos.org" \
             --option trusted-public-keys "$CHANNEL_KEY $NIXOS_KEY" -r "$CORE_DRV"
-          # Only cache.nixos.org: core itself is not substitutable here, so it is built locally.
-          out=$(nix build --store "$drvstore" --option substituters https://cache.nixos.org \
-            --option trusted-public-keys "$NIXOS_KEY" --no-link --print-out-paths "$CORE_DRV^out")
-          test "$out" = "$CORE"
-          echo "built from drv: $out"
+          # Builds core again from the fetched .drv and compares it with the substituted output.
+          nix build --store "$drvstore" --option substituters https://cache.nixos.org \
+            --option trusted-public-keys "$NIXOS_KEY" --rebuild --no-link "$CORE_DRV^out"
+          echo "rebuilt from drv and identical: $CORE"
