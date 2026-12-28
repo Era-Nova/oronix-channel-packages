@@ -1,0 +1,30 @@
+name: GPU checks
+
+on:
+  pull_request:
+    paths: ["gpu/**", ".github/workflows/gpu-*.yml"]
+  push:
+    branches: [main]
+    paths: ["gpu/**", ".github/workflows/gpu-*.yml"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: gpu
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Rules, recipes and drivers
+        run: python3 scripts/check_rules.py
+      - name: Golden device fixtures
+        run: python3 scripts/match_device.py --fixtures tests/device_fixtures.json
+      - name: Generated compatibility docs are current
+        run: python3 scripts/gen_compat_docs.py --check

@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# The GPU workflows start this one after recording drivers; runs queue so each publishes the latest main.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   CACHE: oronix-channel-packages
   INDEX_REPO: Era-Nova/oronix-channel-nixpkgs-index

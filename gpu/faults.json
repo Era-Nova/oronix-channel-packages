@@ -2,7 +2,7 @@
   {
     "id": "mali-csf-0x88",
     "family": "panvk",
-    "channels": [
+    "lines": [
       "panvk/universal"
     ],
     "status": "fixed",
@@ -41,7 +41,7 @@
   {
     "id": "mali-csf-0xc1",
     "family": "panvk",
-    "channels": [
+    "lines": [
       "panvk/universal"
     ],
     "status": "open",
@@ -79,7 +79,7 @@
   {
     "id": "panvk-sync-file-fd-leak",
     "family": "panvk",
-    "channels": [
+    "lines": [
       "panvk/universal"
     ],
     "status": "fixed",
