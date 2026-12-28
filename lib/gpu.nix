@@ -1,6 +1,8 @@
-# Builds the drivers listed in gpu.nix: each version in gpu/drivers.json names a source file by url and
-# sha256 and the member to take from it. The sources are store paths too, pushed to the channel cache with
-# the builds, so a driver can be rebuilt after its upstream release is gone.
+# Builds the drivers listed in gpu.nix from the versions in gpu/drivers.json. A host side, and a guest side
+# taken from a release, name a source file by url and sha256 and the member to take from it; a guest side
+# built here names the Mesa commit, the upstream patch sets and the gpu/patches files it is built from. The
+# sources are store paths too, pushed to the channel cache with the builds, so a driver can be rebuilt after
+# its upstream release or repository is gone.
 { pkgs, lib }:
 let
   drivers = import ../gpu.nix;
@@ -42,8 +44,9 @@ let
       '';
     };
 
-  # The Linux ICD linked against this nixpkgs, with its manifest at share/vulkan/icd.d/<icd>.
-  guest =
+  # A guest library from a release: the Linux ICD linked against this nixpkgs, with its manifest at
+  # share/vulkan/icd.d/<icd>.
+  releaseGuest =
     driver: v:
     let
       kind = kinds.${driver.kind};
@@ -88,6 +91,116 @@ let
       '';
     };
 
+  mesaSource =
+    mesa:
+    pkgs.fetchFromGitLab {
+      name = "mesa-${mesa.rev}";
+      domain = "gitlab.freedesktop.org";
+      owner = "mesa";
+      repo = "mesa";
+      inherit (mesa) rev hash;
+    };
+
+  # The directories of an upstream patch set, checked out without the rest of its repository.
+  upstreamSource =
+    up:
+    pkgs.fetchgit {
+      inherit (up) url rev hash;
+      sparseCheckout = lib.unique (map dirOf up.paths);
+    };
+
+  # Mesa options of each kind: the Vulkan driver alone, for the guest's X11 and Wayland, without gallium.
+  # PanVK compiles its OpenCL kernels at build time, so it builds Mesa's CLC compiler with LLVM; the
+  # library itself does not link LLVM.
+  mesonFlagsByKind = {
+    panvk = [
+      "-Dvulkan-drivers=panfrost"
+      "-Dpanfrost-kmds=kbase"
+      "-Dpanfrost-rust=false"
+      "-Dmesa-clc=enabled"
+      "-Dprecomp-compiler=enabled"
+      "-Dinstall-mesa-clc=false"
+      "-Dinstall-precomp-compiler=false"
+      "-Dllvm=enabled"
+      "-Dspirv-tools=enabled"
+      "-Dzstd=disabled"
+    ];
+    turnip = [
+      "-Dvulkan-drivers=freedreno"
+      "-Dfreedreno-kmds=kgsl"
+      "-Dllvm=disabled"
+    ];
+  };
+
+  # A guest library built from nixpkgs' Mesa at the version's commit with its patches. Mesa installs the
+  # library at lib/<library> and its manifest, with the library's store path, at share/vulkan/icd.d/<icd>.
+  mesaGuest =
+    driver: v:
+    pkgs.mesa.overrideAttrs {
+      pname = "oronix-gpu-guest-${driver.id}";
+      inherit (v) version;
+      src = mesaSource v.guest.mesa;
+      # Upstream patch sets go first, each listed path (a glob) in order, then the gpu/patches files.
+      prePatch = lib.concatMapStrings (
+        up:
+        lib.concatMapStrings (path: ''
+          for p in ${upstreamSource up}/${path}; do
+            patch -p1 -F0 -i "$p"
+          done
+        '') up.paths
+      ) v.guest.upstream;
+      patches = map (p: ../gpu/patches + "/${p}") v.guest.patches;
+      patchFlags = [
+        "-p1"
+        "-F0"
+      ];
+      # PanVK's CLC compiler takes clang's libraries and headers from nixpkgs' clang, not from LLVM's libdir.
+      postPatch = ''
+        patchShebangs .
+      '' + lib.optionalString (driver.kind == "panvk") ''
+        substituteInPlace meson.build --replace-fail \
+          "llvm_libdir = dep_llvm.get_variable(cmake : 'LLVM_LIBRARY_DIR', configtool: 'libdir')" \
+          "llvm_libdir = '${lib.getLib pkgs.llvmPackages.clang-unwrapped}/lib'"
+      '';
+      mesonBuildType = "release";
+      mesonAutoFeatures = "auto";
+      mesonFlags = [
+        "-Db_ndebug=true"
+        "-Dplatforms=x11,wayland"
+        "-Dgallium-drivers="
+        "-Dvulkan-layers="
+        "-Dxlib-lease=disabled"
+        "-Degl=disabled"
+        "-Dgles1=disabled"
+        "-Dgles2=disabled"
+        "-Dopengl=false"
+        "-Dglx=disabled"
+        "-Dglvnd=disabled"
+        "-Dgbm=disabled"
+        "-Dgallium-rusticl=false"
+        "-Dteflon=false"
+        "-Dlibunwind=disabled"
+        "-Dvalgrind=disabled"
+      ]
+      ++ mesonFlagsByKind.${driver.kind};
+      outputs = [ "out" ];
+      postInstall = "";
+      postFixup = "";
+    };
+
+  guest = driver: v: if v.guest ? mesa then mesaGuest driver v else releaseGuest driver v;
+
+  # The files a version is built from.
+  sourcesOf =
+    v:
+    lib.optional (v ? host) (source v.host)
+    ++ lib.optionals (v ? guest) (
+      if v.guest ? mesa then
+        [ (mesaSource v.guest.mesa) ] ++ map upstreamSource v.guest.upstream
+      else
+        [ (source v.guest) ]
+    );
+
   ids = map (d: d.id) drivers;
   known = what: set: id: lib.assertMsg (set ? ${id}) "${what}: no ${id}";
   checked =
@@ -131,9 +244,7 @@ assert checked;
   drivers = built;
 
   # Built source files, pushed to the cache so the drivers stay rebuildable.
-  sources = lib.concatMap (
-    d: lib.concatMap (v: map (side: source v.${side}) (lib.filter (s: v ? ${s}) [ "host" "guest" ])) versions.${d.id}
-  ) drivers;
+  sources = lib.unique (lib.concatMap (d: lib.concatMap sourcesOf versions.${d.id}) drivers);
 
   # gpu.json for the driver builds the channel publishes, so it lists exactly the paths it pushes.
   json = published: {

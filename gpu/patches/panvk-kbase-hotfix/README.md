@@ -1,6 +1,6 @@
 # PanVK kbase Hotfix Patches
 
-Local hotfix patches applied by [`.github/workflows/gpu-build-mesa.yml`](../../../.github/workflows/gpu-build-mesa.yml) when building recipe [`gpu/recipes/panvk-kbase-hotfix.json`](../../recipes/panvk-kbase-hotfix.json).
+Local hotfix patches that recipe [`gpu/recipes/panvk-kbase-hotfix.json`](../../recipes/panvk-kbase-hotfix.json) lists in `build.patches`: [`.github/workflows/gpu-build-mesa.yml`](../../../.github/workflows/gpu-build-mesa.yml) applies them to the host build and `lib/gpu.nix` to the guest build.
 
 ## Provenance & Base SHAs
 
