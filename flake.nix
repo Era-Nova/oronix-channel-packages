@@ -95,6 +95,25 @@
         ) t t.packages
       ) (import ./templates.nix);
 
+      mirrors =
+        let
+          m = import ./mirrors.nix;
+          https = what: url: lib.assertMsg (lib.hasPrefix "https://" url) "${what}: ${url} is not https";
+          known = what: id: lib.assertMsg (m.nix ? ${id}) "${what}: no mirror ${id}";
+        in
+        assert lib.all (x: x) (
+          lib.mapAttrsToList (
+            id: mirror:
+            https "mirror ${id}" mirror.store
+            && https "mirror ${id}" mirror.channels
+            && (mirror ? backup -> known "mirror ${id} backup" mirror.backup)
+          ) m.nix
+          ++ map (https "github") m.github
+          ++ lib.mapAttrsToList (lang: known "default for ${lang}") m.defaults
+        );
+        assert lib.assertMsg (m.defaults ? "*") "mirrors: no default for *";
+        m;
+
       channelJson = builtins.toJSON {
         schemaVersion = 1;
         channel = "packages";
@@ -114,7 +133,8 @@
         };
         templatesJson = builtins.toJSON templates;
         compatJson = builtins.toJSON (import ./compat.nix);
-        passAsFile = [ "channelJson" "outputsJson" "storeJson" "templatesJson" "compatJson" ];
+        mirrorsJson = builtins.toJSON mirrors;
+        passAsFile = [ "channelJson" "outputsJson" "storeJson" "templatesJson" "compatJson" "mirrorsJson" ];
       } ''
         mkdir -p "$out"
         cp "$channelJsonPath" "$out/channel.json"
@@ -122,6 +142,7 @@
         cp "$storeJsonPath" "$out/store.json"
         cp "$templatesJsonPath" "$out/templates.json"
         cp "$compatJsonPath" "$out/compat.json"
+        cp "$mirrorsJsonPath" "$out/mirrors.json"
       '';
     in
     {
