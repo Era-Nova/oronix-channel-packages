@@ -22,7 +22,7 @@ from typing import Any
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from scripts.common import REPO_ROOT, archive_members, load_json, read_member, sha256_file, utc_today, write_json
+from scripts.common import REPO_ROOT, Rejected, archive_members, load_json, read_member, sha256_file, utc_today, write_json
 from scripts.verify_driver import verify_library
 
 DRIVERS_JSON = "drivers.json"
@@ -67,7 +67,7 @@ def pick_library(archive: Path, library: str) -> str:
     for candidates in (vulkan, libs):
         if len(candidates) == 1:
             return candidates[0]
-    raise ValueError(f"no single driver library in {archive.name}: {libs}")
+    raise Rejected(f"no single driver library in {archive.name}: {libs}")
 
 
 def _meta(archive: Path, members: list[str]) -> dict[str, Any]:
@@ -110,7 +110,7 @@ def describe_side(
         so.write_bytes(read_member(archive, member))
         report = verify_library(so, side, **verify)
     if not report.ok:
-        raise ValueError(f"{archive.name}:{member}: " + "; ".join(report.errors))
+        raise Rejected(f"{archive.name}:{member}: " + "; ".join(report.errors))
     entry: dict[str, Any] = {"url": url, "sha256": sha256_file(archive), "path": member}
     if side == "host":
         entry["minApi"] = report.details["host"]["derivedMinApi"]
@@ -140,9 +140,9 @@ def make_entry(
     guest: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     if host is None and guest is None:
-        raise ValueError(f"{recipe} {version}: no host or guest library")
+        raise Rejected(f"{recipe} {version}: no host or guest library")
     if not vulkan_api_version:
-        raise ValueError(f"{recipe} {version}: no Vulkan API version")
+        raise Rejected(f"{recipe} {version}: no Vulkan API version")
     entry: dict[str, Any] = {
         "version": version,
         "date": date,

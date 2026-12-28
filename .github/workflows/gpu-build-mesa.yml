@@ -100,10 +100,7 @@ jobs:
       - name: Locate NDK and install host codegen deps
         run: |
           set -euo pipefail
-          NDK_HOME="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_ROOT:-}}"
-          if [ -z "$NDK_HOME" ] && [ -n "${ANDROID_HOME:-}" ]; then
-            NDK_HOME="$(ls -d "${ANDROID_HOME}/ndk/"* 2>/dev/null | sort -V | tail -n 1 || true)"
-          fi
+          NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           NDK_BIN="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           test -x "$NDK_BIN/aarch64-linux-android${ANDROID_API}-clang"
           { echo "NDK_HOME=$NDK_HOME"; echo "NDK_BIN=$NDK_BIN"; } >> "$GITHUB_ENV"
@@ -247,19 +244,19 @@ jobs:
           fi
           PATH="$EXTRA_PATH" ninja -j"$(nproc)" -C "$WORK/build-host"
 
-      - name: Strip, check and pack the library with its ICD manifest
+      - name: Strip, check and pack the library
         run: |
           set -euo pipefail
-          SO="$(find "$WORK/build-host" -type f -name "$LIB_NAME" | head -n 1)"
-          test -f "$SO"
+          # Mesa builds libvulkan_<name>.so in src/<name>/vulkan.
+          NAME="${LIB_NAME#libvulkan_}"
+          SO="$WORK/build-host/src/${NAME%.so}/vulkan/$LIB_NAME"
           mkdir -p "$WORK/host-lib"
           cp "$SO" "$WORK/host-lib/$LIB_NAME"
           "$NDK_BIN/llvm-strip" "$WORK/host-lib/$LIB_NAME"
           python3 scripts/verify_driver.py "$WORK/host-lib/$LIB_NAME" --mode host --recipe "$RECIPE_ID"
           DIST="$WORK/dist"
           mkdir -p "$DIST"
-          ICD="$(find "$WORK/build-host" -type f -name '*_icd.*.json' | head -n 1)"
-          zip -jX "$DIST/${DRIVER}-${RELEASE_TAG}-host.zip" "$WORK/host-lib/$LIB_NAME" ${ICD:+"$ICD"}
+          zip -jX "$DIST/${DRIVER}-${RELEASE_TAG}-host.zip" "$WORK/host-lib/$LIB_NAME"
           echo "HOST_DIST=$DIST" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
@@ -276,6 +273,10 @@ jobs:
     needs: [resolve-recipe, build-host-android]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 240
+    # Jobs that commit gpu/drivers.json to main run one at a time.
+    concurrency:
+      group: gpu-drivers-json
+      cancel-in-progress: false
     permissions:
       contents: write
       actions: write
@@ -309,46 +310,29 @@ jobs:
       - name: Record the build and build its guest
         run: |
           set -euo pipefail
-          HOST_ZIP="$(find "$RUNNER_TEMP/release-artifacts" -maxdepth 1 -name '*-host.zip')"
-          test -f "$HOST_ZIP"
+          HOST_ZIP="$RUNNER_TEMP/release-artifacts/${DRIVER}-${RELEASE_TAG}-host.zip"
           echo "HOST_ZIP=$HOST_ZIP" >> "$GITHUB_ENV"
           python3 scripts/drivers.py add --recipe "$RECIPE_ID" --tag "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             --host-archive "$HOST_ZIP" --host-max-min-api "$ANDROID_API"
-          GUEST="$(nix build -L --no-link --print-out-paths \
-            "$GITHUB_WORKSPACE#legacyPackages.aarch64-linux.gpu.$DRIVER.\"$RELEASE_TAG\".guest")"
-          echo "GUEST=$GUEST" >> "$GITHUB_ENV"
+          nix build -L --no-link \
+            "$GITHUB_WORKSPACE#legacyPackages.aarch64-linux.gpu.$DRIVER.\"$RELEASE_TAG\".guest"
 
       - name: Publish the release and record it
-        if: ${{ inputs.publish_release }}
-        env:
-          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
-          CACHIX_SIGNING_KEY: ${{ secrets.CACHIX_SIGNING_KEY }}
+        # A version is recorded once, from main; its release file never changes after drivers.json names its hash.
+        if: ${{ inputs.publish_release && github.ref == 'refs/heads/main' }}
         run: |
           set -euo pipefail
-          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$HOST_ZIP" --clobber
-          else
-            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-              --title "Oronix GPU ${RECIPE_ID} ${RELEASE_TAG}" \
-              --notes "Host driver build of recipe \`${RECIPE_ID}\` (driver \`${DRIVER}\`, Mesa \`${MESA_COMMIT}\`). The guest driver is built by Nix and served from the channel cache." \
-              "$HOST_ZIP"
-          fi
-          cachix push "$CACHE" "$GUEST"
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --title "Oronix GPU ${RECIPE_ID} ${RELEASE_TAG}" \
+            --notes "Host driver build of recipe \`${RECIPE_ID}\` (driver \`${DRIVER}\`, Mesa \`${MESA_COMMIT}\`). The guest driver is built by Nix and served from the channel cache." \
+            "$HOST_ZIP"
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3; do
-            git fetch -q origin main
-            git reset -q --hard origin/main
-            python3 scripts/drivers.py add --recipe "$RECIPE_ID" --tag "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
-              --host-archive "$HOST_ZIP" --host-max-min-api "$ANDROID_API"
-            git add drivers.json
-            git commit -qm "Record GPU driver ${DRIVER} ${RELEASE_TAG}"
-            if git push -q origin HEAD:main; then
-              break
-            fi
-            [ "$attempt" -lt 3 ] || { echo "ERROR: git push failed after 3 attempts" >&2; exit 1; }
-          done
+          git add drivers.json
+          git commit -qm "Record GPU driver ${DRIVER} ${RELEASE_TAG}"
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main
 
           # Pushes made with GITHUB_TOKEN start no workflows, so publish the channel explicitly.
           gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main

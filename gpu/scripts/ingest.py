@@ -13,6 +13,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import urllib.request
@@ -23,7 +24,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts import drivers as drivers_json
-from scripts.common import MAX_DOWNLOAD_BYTES, REPO_ROOT, kinds, load_json
+from scripts.common import REPO_ROOT, Rejected, kinds, load_json
 from scripts.verify_driver import recipe_verify_options
 
 _TURNIP_CANONICAL: dict[str, str] = {
@@ -145,17 +146,9 @@ def _download_file(url: str, dest: Path, token: str = "") -> Path:
     if token and url.startswith("https://api.github.com/"):
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers)
-    total = 0
     dest.parent.mkdir(parents=True, exist_ok=True)
     with urllib.request.urlopen(req, timeout=120) as resp, dest.open("wb") as fp:
-        while True:
-            chunk = resp.read(65536)
-            if not chunk:
-                break
-            total += len(chunk)
-            if total > MAX_DOWNLOAD_BYTES:
-                raise ValueError(f"Download exceeded {MAX_DOWNLOAD_BYTES} byte cap: {url}")
-            fp.write(chunk)
+        shutil.copyfileobj(resp, fp)
     return dest
 
 
@@ -231,7 +224,7 @@ def ingest_recipe(
                         host=sides.get("host"),
                         guest=sides.get("guest"),
                     )
-                except Exception as exc:  # noqa: BLE001
+                except Rejected as exc:
                     warnings.append(f"{recipe_id}@{tag} ({driver}): {exc}")
                     continue
                 drivers_json.put(drivers, driver, entry)

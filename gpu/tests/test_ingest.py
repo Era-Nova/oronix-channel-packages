@@ -12,7 +12,7 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
-from scripts.common import REPO_ROOT, load_json, sha256_file
+from scripts.common import REPO_ROOT, Rejected, load_json, sha256_file
 from scripts import drivers as drivers_json
 from scripts.ingest import classify_asset, ingest_recipe
 from tests.elf_builder import write_valid_guest_so, write_valid_host_so
@@ -96,7 +96,7 @@ class IngestTests(unittest.TestCase):
             with zipfile.ZipFile(ambiguous, "w") as zf:
                 zf.writestr("one.so", b"x")
                 zf.writestr("two.so", b"x")
-            with self.assertRaises(ValueError):
+            with self.assertRaises(Rejected):
                 drivers_json.pick_library(ambiguous, "libvulkan_freedreno.so")
 
     def test_classify_mesa_android_container_guest(self) -> None:
