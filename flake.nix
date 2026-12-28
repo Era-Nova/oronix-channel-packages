@@ -137,7 +137,7 @@
         templatesJson = builtins.toJSON templates;
         compatJson = builtins.toJSON (import ./compat.nix);
         mirrorsJson = builtins.toJSON mirrors;
-        gpuJson = builtins.toJSON gpu.json;
+        gpuJson = builtins.toJSON (gpu.json released.gpu);
         passAsFile = [ "channelJson" "outputsJson" "storeJson" "templatesJson" "compatJson" "mirrorsJson" "gpuJson" ];
       } ''
         mkdir -p "$out"

@@ -135,7 +135,8 @@ assert checked;
     d: lib.concatMap (v: map (side: source v.${side}) (lib.filter (s: v ? ${s}) [ "host" "guest" ])) versions.${d.id}
   ) drivers;
 
-  json = {
+  # gpu.json for the driver builds the channel publishes, so it lists exactly the paths it pushes.
+  json = published: {
     drivers = map (
       d:
       d
@@ -147,11 +148,11 @@ assert checked;
           }
           // lib.optionalAttrs (v ? host) {
             host = {
-              out = outPath built.${d.id}.${v.version}.host;
+              out = outPath published.${d.id}.${v.version}.host;
               inherit (v.host) minApi;
             };
           }
-          // lib.optionalAttrs (v ? guest) { guest.out = outPath built.${d.id}.${v.version}.guest; }
+          // lib.optionalAttrs (v ? guest) { guest.out = outPath published.${d.id}.${v.version}.guest; }
         ) versions.${d.id};
       }
     ) drivers;
