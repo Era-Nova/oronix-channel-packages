@@ -240,7 +240,7 @@ jobs:
               --cross-file "$WORK/android.cross.ini" \
               -Dbuildtype=release -Dplatforms="$HOST_PLATFORMS" -Dplatform-sdk-version="${ANDROID_API}" \
               -Dandroid-stub=true -Dgallium-drivers= -Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl \
-              -Dllvm=disabled -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false \
+              -Dllvm=disabled -Dspirv-tools=disabled -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dopengl=false \
               -Dglx=disabled -Dgbm=disabled -Dlibunwind=disabled -Dzstd=disabled -Dvalgrind=disabled
           fi
           PATH="$EXTRA_PATH" ninja -j"$(nproc)" -C "$WORK/build-host"
