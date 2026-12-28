@@ -40,38 +40,66 @@
   "panvk-kirin990": [
     {
       "version": "panvk-kirin990-v1.0.004-oronix.1",
-      "date": "2026-12-26",
+      "date": "2026-12-28",
       "vulkanApiVersion": "1.4.370",
       "recipe": "panvk-kirin990",
       "host": {
         "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/panvk-kirin990-v1.0.004-oronix.1/panvk-kirin990-panvk-kirin990-v1.0.004-oronix.1-host.zip",
         "sha256": "e8c9ff69841a48526d3f7865300d6f7d5707a3515aa31cacd793afe3df74ad9f",
-        "path": "host/*.so",
+        "path": "host/libvulkan_panfrost.so",
         "minApi": 28
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/panvk-kirin990-v1.0.004-oronix.1/panvk-kirin990-panvk-kirin990-v1.0.004-oronix.1-guest.zip",
-        "sha256": "f1d169a4a91c26945fe4e68dc1738801ca0bf91815e0462fe5014d46f075d963",
-        "path": "guest/lib/libvulkan_panfrost.so"
+        "mesa": {
+          "rev": "a379b735aa859a628b6a88783d4eec07b22e061a",
+          "hash": "sha256-bVuQzhzwR8V5sBc3kIlYcFgAQv6nDQOT1tpScCWci1A="
+        },
+        "upstream": [
+          {
+            "url": "https://github.com/soulexit/panvk-kirin990",
+            "rev": "c754a04b12dbe1ba50f825192ed6a70746cd888f",
+            "hash": "sha256-OyMj16qaWRISKQV8wzKC6sNYlN1Q3hBcyp0rNTL15kc=",
+            "paths": [
+              "patches/base/zenithblue-jm-v7-series-on-mesa-a379b735.patch",
+              "patches/[0-9][0-9][0-9][0-9]-*.patch"
+            ]
+          }
+        ],
+        "patches": []
       }
     }
   ],
   "panvk-universal": [
     {
       "version": "panvk-kbase-v27.0.0-oronix.3",
-      "date": "2026-12-27",
+      "date": "2026-12-28",
       "vulkanApiVersion": "1.4.370",
       "recipe": "panvk-kbase-hotfix",
       "host": {
         "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/panvk-kbase-v27.0.0-oronix.3/panvk-universal-panvk-kbase-v27.0.0-oronix.3-host.zip",
         "sha256": "176c6be9e7f07583d22a7c14372f104f003cf4f17b9da42b52db20aeefa67969",
-        "path": "host/*.so",
+        "path": "host/libvulkan_panfrost.so",
         "minApi": 28
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/panvk-kbase-v27.0.0-oronix.3/panvk-universal-panvk-kbase-v27.0.0-oronix.3-guest.zip",
-        "sha256": "62d123e428589edfd574bf88cec19f3ec849834fec11ac7edb5fad0163e44a50",
-        "path": "guest/lib/libvulkan_panfrost.so"
+        "mesa": {
+          "rev": "3d8cf514edb55209111fbda3dbc6d6cb48717af0",
+          "hash": "sha256-8gL84RRUBpG1B8Tj+85DdXQSZhPqEioSeK0NHXF+4bg="
+        },
+        "upstream": [
+          {
+            "url": "https://github.com/zenithblue-oss/panvk-kbase-android",
+            "rev": "d0de63ca18d462d42944ab7d0cccc6fb4c5551ac",
+            "hash": "sha256-rtQ7Kjya6Zt15BAbR0XbOUvPciQ09h3ILn3lg7rtS3M=",
+            "paths": [
+              "patches/mesa-27/[0-9][0-9][0-9][0-9]-*.patch"
+            ]
+          }
+        ],
+        "patches": [
+          "panvk-kbase-hotfix/0176-kbase-close-imported-sync-files-mesa27.patch",
+          "panvk-kbase-hotfix/0177-kbase-import-coherent-local-non-coherent-mesa27.patch"
+        ]
       }
     },
     {
