@@ -1,6 +1,100 @@
 { pkgs, lib, released }:
 
+let
+  ps = released.packages;
+in
 {
+  wm-niri-check =
+    pkgs.runCommand "oronix-wm-niri-check" { } ''
+      set -euo pipefail
+      test -x "${ps.wm-niri}/bin/oronix-wm-niri"
+
+      desktop="${ps.wm-niri}/share/applications/oronix-wm-niri.desktop"
+      test -f "$desktop"
+      grep -qx 'Type=Application' "$desktop"
+      grep -qx 'Exec=oronix-wm-niri' "$desktop"
+      grep -qx 'Icon=oronix-wm-niri' "$desktop"
+      grep -qx 'Terminal=false' "$desktop"
+      grep -qx 'X-Oronix-Desktop-WM=true' "$desktop"
+
+      svg="${ps.wm-niri}/share/icons/hicolor/scalable/apps/oronix-wm-niri.svg"
+      test -f "$svg"
+      grep -q '<svg' "$svg"
+
+      touch "$out"
+    '';
+  doctor-check =
+    pkgs.runCommand "oronix-doctor-check" { } ''
+      set -euo pipefail
+      test -x "${ps.doctor}/bin/oronix-doctor"
+      sh -n "${ps.doctor}/bin/oronix-doctor"
+      libvk="$(sed -n 's/^export ORONIX_DOCTOR_LIBVULKAN="\(.*\)"$/\1/p' "${ps.doctor}/bin/oronix-doctor")"
+      libegl="$(sed -n 's/^export ORONIX_DOCTOR_LIBEGL="\(.*\)"$/\1/p' "${ps.doctor}/bin/oronix-doctor")"
+      test -n "$libvk" && test -f "$libvk"
+      test -n "$libegl" && test -f "$libegl"
+
+      desktop="${ps.doctor}/share/applications/oronix-doctor.desktop"
+      test -f "$desktop"
+      grep -qx 'Type=Application' "$desktop"
+      grep -qx 'Exec=oronix-doctor' "$desktop"
+      grep -qx 'Icon=oronix-doctor' "$desktop"
+      grep -qx 'Terminal=true' "$desktop"
+
+      svg="${ps.doctor}/share/icons/hicolor/scalable/apps/oronix-doctor.svg"
+      test -f "$svg"
+      grep -q '<svg' "$svg"
+
+      if find "${ps.doctor}/share/oronix-doctor" \( -name '__pycache__' -o -name '*.pyc' \) | grep -q .; then
+        echo "ERROR: __pycache__ or .pyc leaked into ${ps.doctor}/share/oronix-doctor" >&2
+        exit 1
+      fi
+
+      work="$TMPDIR/doctor-test"
+      mkdir -p "$work/pkgs/doctor" "$work/tests" "$TMPDIR/home" "$TMPDIR/run"
+      ln -s "${ps.doctor}/share/oronix-doctor" "$work/pkgs/doctor/src"
+      cp "${./tests/test_doctor_probes.py}" "$work/tests/test_doctor_probes.py"
+      cp "${./tests/test_doctor_server.py}" "$work/tests/test_doctor_server.py"
+
+      export HOME="$TMPDIR/home"
+      export XDG_RUNTIME_DIR="$TMPDIR/run"
+      export PYTHONPATH="${ps.doctor}/share/oronix-doctor"
+      ${pkgs.python3}/bin/python3 -m unittest discover -s "$work/tests" -p 'test_doctor_*.py' -v
+
+      touch "$out"
+    '';
+  shell-syntax =
+    pkgs.runCommand "oronix-shell-syntax-check" { } ''
+      for bin in "${ps.doctor}/bin/"* "${ps.gpu-tools}/bin/"* "${ps.ai-tools}/bin/"*; do
+        echo "Checking $bin"
+        sh -n "$bin"
+      done
+      test -x "${ps.gpu-tools}/bin/oronix-gpu-smoke"
+      sh -n "${ps.gpu-tools}/bin/oronix-gpu-smoke"
+      for bin in \
+        "${ps.box64-wine}/bin/oronix-box64" \
+        "${ps.box64-wine}/bin/oronix-wine" \
+        "${ps.box64-wine}/bin/oronix-dxvk-setup" \
+        "${ps.box64-wine}/bin/oronix-wine-run" \
+        "${ps.box64-wine}/bin/oronix-wine-dxvk" \
+        "${ps.box64-wine}/bin/wineserver" \
+        "${ps.steam-arm64}/bin/oronix-steam-arm64" \
+        "${ps.steam-arm64}/bin/oronix-steamcmd-arm64" \
+        "${ps.steam-arm64}/bin/oronix-gpu-run"; do
+        echo "Checking $bin"
+        sh -n "$bin"
+      done
+      touch "$out"
+    '';
+
+  steam-test = pkgs.runCommand "oronix-steam-arm64-test" { } ''
+    set -euo pipefail
+    work="$TMPDIR/steam-test"
+    mkdir -p "$work/pkgs" "$work/tests"
+    cp "${./pkgs/steam-arm64.nix}" "$work/pkgs/steam-arm64.nix"
+    cp "${./tests/test_steam_arm64.py}" "$work/tests/test_steam_arm64.py"
+    ${pkgs.python3}/bin/python3 -m unittest discover -s "$work/tests" -p 'test_steam_arm64.py' -v
+    touch "$out"
+  '';
   core-check =
     let
       core = released.core;

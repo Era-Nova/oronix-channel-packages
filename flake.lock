@@ -18,7 +18,31 @@
     },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "wm-niri": "wm-niri"
+      }
+    },
+    "wm-niri": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "dir": "wm/oronix-wm-niri",
+        "lastModified": 1798353704,
+        "narHash": "sha256-RjmThhvP/r8qyDCudCv8XVgJxEc0K35UFrH3Q1hzMDw=",
+        "owner": "Era-Nova",
+        "repo": "oronix",
+        "rev": "1c66ec6ca54e9a6ee31648da1b2469bbb9664af6",
+        "type": "github"
+      },
+      "original": {
+        "dir": "wm/oronix-wm-niri",
+        "owner": "Era-Nova",
+        "ref": "v0.5.11",
+        "repo": "oronix",
+        "type": "github"
       }
     }
   },

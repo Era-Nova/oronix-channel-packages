@@ -35,7 +35,11 @@ Attributes:
 core                     the environment the seed installs; every base includes it
 bases.cli.{runtime,config}
 bases.desktop.{runtime,config,fonts-conf,opengl-driver}
+packages.<name>          Oronix packages and presets offered in the store
 ```
+
+`packages.wm-niri` is built from `wm/oronix-wm-niri` of the Oronix release pinned in `flake.lock`;
+`nix flake update wm-niri` moves it to a newer release.
 
 The root is input-addressed, so a client accepts it only with the channel signature.
 
