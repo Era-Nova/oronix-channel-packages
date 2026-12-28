@@ -29,6 +29,14 @@ outputs.json      attribute → store path, fetched separately from the channel
 derivations.json  attribute → .drv, for building locally without evaluation
 ```
 
+Attributes:
+
+```
+core                     the environment the seed installs; every base includes it
+bases.cli.{runtime,config}
+bases.desktop.{runtime,config,fonts-conf,opengl-driver}
+```
+
 The root is input-addressed, so a client accepts it only with the channel signature.
 
 ## Contributing packages

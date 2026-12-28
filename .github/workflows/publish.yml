@@ -35,14 +35,20 @@ jobs:
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
           skipPush: true
 
+      - name: Check
+        run: nix flake check -L
+
       - name: Build
         run: |
           set -euo pipefail
-          {
-            echo "CHANNEL=$(nix build --no-link --print-out-paths .#channel)"
-            echo "CORE=$(nix build --no-link --print-out-paths .#core)"
-            echo "CORE_DRV=$(nix path-info --derivation .#core)"
-          } >> "$GITHUB_ENV"
+          channel=$(nix build --no-link --print-out-paths .#channel)
+          leaves='import json,sys
+          def walk(v): return [x for w in v.values() for x in walk(w)] if isinstance(v, dict) else [v]
+          print("\n".join(walk(json.load(open(sys.argv[1])))))'
+          python3 -c "$leaves" "$channel/derivations.json" > "$RUNNER_TEMP/drvs"
+          python3 -c "$leaves" "$channel/outputs.json" > "$RUNNER_TEMP/outs"
+          sed 's/$/^out/' "$RUNNER_TEMP/drvs" | xargs nix build --no-link
+          echo "CHANNEL=$channel" >> "$GITHUB_ENV"
 
       - name: Push
         if: github.event_name != 'pull_request'
@@ -51,8 +57,8 @@ jobs:
           CACHIX_SIGNING_KEY: ${{ secrets.CACHIX_SIGNING_KEY }}
         run: |
           set -euo pipefail
-          cachix push "$CACHE" "$CHANNEL" "$CORE"
-          nix-store -qR "$CORE_DRV" | grep '\.drv$' | cachix push "$CACHE"
+          cachix push "$CACHE" "$CHANNEL" $(cat "$RUNNER_TEMP/outs")
+          xargs nix-store -qR < "$RUNNER_TEMP/drvs" | grep '\.drv$' | cachix push "$CACHE"
 
       # Fetches the channel the way a client does before the pointer advertises it.
       - name: Client fetch
@@ -66,8 +72,7 @@ jobs:
           nix build "${opts[@]}" "$CHANNEL"
           nix path-info --store "$client" --json --json-format 1 "$CHANNEL" \
             | python3 -c 'import json,sys; assert next(iter(json.load(sys.stdin).values()))["ca"] is None'
-          nix build "${opts[@]}" "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["core"])' \
-            "$RUNNER_TEMP/client$CHANNEL/outputs.json")"
+          xargs nix build "${opts[@]}" < "$RUNNER_TEMP/outs"
 
       - name: Publish pointer
         if: github.event_name == 'push'

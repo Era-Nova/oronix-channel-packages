@@ -9,36 +9,25 @@
       system = "aarch64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
       lib = nixpkgs.lib;
+      common = import ./lib/common.nix { inherit lib; };
 
       # Built in CI and served from the channel cache, so clients only substitute.
       substitutable = drv: drv.overrideAttrs (_: { allowSubstitutes = true; });
 
-      core = substitutable (
-        pkgs.buildEnv {
+      released = lib.mapAttrsRecursiveCond (as: !lib.isDerivation as) (_: substitutable) {
+        core = pkgs.buildEnv {
           name = "oronix-core";
-          paths = with pkgs; [
-            nix
-            bashInteractive
-            coreutils
-            findutils
-            gnugrep
-            gnused
-            gawk
-            gzip
-            which
-            less
-            gitMinimal
-            openssh
-            brotli
-            cacert
-            glibc.bin
-          ];
-        }
-      );
+          paths = common.mkCorePackages pkgs;
+        };
+        bases = import ./lib/bases.nix { inherit pkgs lib; };
+      };
 
       # Store paths without string context: fetching the channel does not pull what it lists.
-      outputs = lib.mapAttrs (_: drv: builtins.unsafeDiscardStringContext drv.outPath) { inherit core; };
-      derivations = lib.mapAttrs (_: drv: builtins.unsafeDiscardStringContext drv.drvPath) { inherit core; };
+      pathsOf =
+        attr:
+        lib.mapAttrsRecursiveCond (as: !lib.isDerivation as) (
+          _: drv: builtins.unsafeDiscardStringContext drv.${attr}
+        ) released;
 
       channelJson = builtins.toJSON {
         schemaVersion = 1;
@@ -50,8 +39,8 @@
       # runCommand keeps the channel root input-addressed, so clients accept it only with the channel signature.
       channel = pkgs.runCommand "oronix-channel-packages" {
         inherit channelJson;
-        outputsJson = builtins.toJSON outputs;
-        derivationsJson = builtins.toJSON derivations;
+        outputsJson = builtins.toJSON (pathsOf "outPath");
+        derivationsJson = builtins.toJSON (pathsOf "drvPath");
         passAsFile = [ "channelJson" "outputsJson" "derivationsJson" ];
       } ''
         mkdir -p "$out"
@@ -62,8 +51,12 @@
     in
     {
       packages.${system} = {
-        inherit core channel;
+        inherit channel;
         default = channel;
       };
+
+      legacyPackages.${system} = released;
+
+      checks.${system} = import ./checks.nix { inherit pkgs lib released; };
     };
 }
