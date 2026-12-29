@@ -144,7 +144,7 @@ exit 0
                 "GIO_EXTRA_MODULES": "/some/dir",
             }
 
-            # 1. Launch handles the rc=42 restart and sets softpipe & pulse autospawn=no.
+            # 1. Launch handles the rc=42 restart and clears the inherited zink for llvmpipe & sets pulse autospawn=no.
             run1 = subprocess.run(
                 [str(wrapper)],
                 env=base_env,
@@ -158,7 +158,7 @@ exit 0
             dumped = dict(
                 line.split("=", 1) for line in dump_file.read_text(encoding="utf-8").splitlines() if "=" in line
             )
-            self.assertEqual(dumped["GALLIUM_DRIVER"], "softpipe")
+            self.assertEqual(dumped["GALLIUM_DRIVER"], "")
             self.assertEqual(dumped["MESA_LOADER_DRIVER_OVERRIDE"], "")
             self.assertEqual(dumped["GIO_EXTRA_MODULES"], "")
             self.assertTrue(dumped["PULSE_CLIENTCONFIG"].endswith("/pulse-client.conf"))
@@ -248,7 +248,7 @@ exit 0
             self.assertEqual(ui["SDL_VIDEODRIVER"], "x11")
             self.assertEqual(ui["SDL_VIDEO_DRIVER"], "x11")
             self.assertEqual(ui["GDK_BACKEND"], "x11")
-            self.assertEqual(ui["GALLIUM_DRIVER"], "softpipe")
+            self.assertEqual(ui["GALLIUM_DRIVER"], "")
             self.assertEqual(ui["MESA_LOADER_DRIVER_OVERRIDE"], "")
             self.assertEqual(ui["VK_ICD_FILENAMES"], kitty_env["VK_ICD_FILENAMES"])
             self.assertEqual(ui["LD_PRELOAD"], "/usr/lib/zink_kopper.so")
@@ -284,7 +284,7 @@ exit 0
                 env={
                     "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
                     "DISPLAY": ":0",
-                    "GALLIUM_DRIVER": "softpipe",
+                    "GALLIUM_DRIVER": "swrast",
                     "NIX_LD_LIBRARY_PATH": "/tmp/steam/steamrtarm64:/tmp/compat",
                     "ORONIX_STEAM_ORIG_CAPTURED": "1",
                     "ORONIX_ORIG_NIX_LD_LIBRARY_PATH": "",

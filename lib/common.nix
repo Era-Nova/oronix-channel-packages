@@ -339,11 +339,18 @@ let
       cp ${pkgs.alsa-plugins}/lib/alsa-lib/libasound_module_*_pulse.so "$out/lib/alsa-lib/"
     '';
 
+  # Mesa whose llvmpipe leaves out the SVE extensions the kernel does not list.
+  mkMesa =
+    pkgs:
+    pkgs.mesa.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ../pkgs/patches/mesa-llvmpipe-unlisted-sve.patch ];
+    });
+
   mkOpenglDriver =
     pkgs:
     pkgs.buildEnv {
       name = "oronix-opengl-driver";
-      paths = [ pkgs.mesa ];
+      paths = [ (mkMesa pkgs) ];
       pathsToLink = [
         "/lib"
         "/share/glvnd"
@@ -457,6 +464,7 @@ in
     renderProfileUserDropin
     mkNixLdLibraries
     mkAlsaPulsePlugin
+    mkMesa
     mkOpenglDriver
     mkCorePackages
     mkCliRuntimePackages
