@@ -40,8 +40,14 @@
           gpu-tools = import ./pkgs/gpu-tools.nix { inherit pkgs lib; };
           ai-tools = import ./pkgs/ai-tools.nix { inherit pkgs lib; };
           wm-niri = inputs.wm-niri.packages.${system}.default;
-          box64-wine = import ./pkgs/box64-wine.nix { inherit pkgs pkgsX86 lib; };
-          steam-arm64 = import ./pkgs/steam-arm64.nix { inherit pkgs lib; };
+          box64-wine = import ./pkgs/box64-wine.nix {
+            inherit pkgs pkgsX86 lib;
+            mesa = common.mkMesa pkgs;
+          };
+          steam-arm64 = import ./pkgs/steam-arm64.nix {
+            inherit pkgs lib;
+            mesa = common.mkMesa pkgs;
+          };
         };
         gpu = gpu.drivers;
         gpu-sources = pkgs.linkFarmFromDrvs "oronix-gpu-sources" gpu.sources;

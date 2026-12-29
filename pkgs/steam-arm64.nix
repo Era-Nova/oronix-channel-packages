@@ -1,5 +1,6 @@
 {
   pkgs,
+  mesa,
   lib,
 }:
 
@@ -142,7 +143,7 @@ Launch flags:
   --help, -h     Show this help message
 
 Game GPU acceleration (Wayland + Turnip/Zink):
-  Steam UI runs on X11 + softpipe, so child games inherit X11/softpipe unless restored.
+  Steam UI runs on X11 + llvmpipe, so child games inherit X11/llvmpipe unless restored.
   Set Steam Launch Options per game to restore Oronix Wayland GPU acceleration:
     oronix-gpu-run %command%
     oronix-gpu-run --no-x11 %command%   (also unsets DISPLAY, e.g. for Wine/Proton)
@@ -567,7 +568,7 @@ SHIM_RUN
     fi
 
     # Snapshot Oronix's original Wayland/GPU environment once before applying Steam's
-    # X11 + softpipe UI overrides, so game child processes (via oronix-gpu-run or future
+    # X11 + llvmpipe UI overrides, so game child processes (via oronix-gpu-run or future
     # compatibilitytools.d wrappers) can cleanly restore Turnip Vulkan + Mesa Zink + Wayland.
     if [ -z "''${ORONIX_STEAM_ORIG_CAPTURED:-}" ]; then
       export ORONIX_STEAM_ORIG_CAPTURED=1
@@ -578,14 +579,13 @@ SHIM_RUN
       export ORONIX_ORIG_GIO_EXTRA_MODULES="''${GIO_EXTRA_MODULES:-}"
     fi
 
-    # X11 client on Oronix shm Xwayland: clear Wayland-only Zink overrides, default to
-    # softpipe instead of llvmpipe (LLVM 21 JIT emits SVE SIGILL on Armv9 cores without kernel SVE),
+    # X11 client on Oronix shm Xwayland: clear Wayland-only Zink overrides so OpenGL uses llvmpipe,
     # and force X11 backends so inherited Wayland vars from Oronix terminals (e.g. kitty) do not
     # break steamwebhelper ("SDL_Init failed: wayland not available").
     # Keep WAYLAND_DISPLAY, VK_ICD_FILENAMES, and LD_PRELOAD intact for game child processes.
     unset MESA_LOADER_DRIVER_OVERRIDE GIO_EXTRA_MODULES
     case "''${GALLIUM_DRIVER:-}" in
-      ""|zink) export GALLIUM_DRIVER=softpipe ;;
+      zink) unset GALLIUM_DRIVER ;;
     esac
     export SDL_VIDEODRIVER=x11
     export SDL_VIDEO_DRIVER=x11
@@ -739,7 +739,7 @@ Usage:
   oronix-gpu-run --print-env
 
 Restore Oronix's native Wayland + Turnip Vulkan / Mesa Zink GPU environment for games
-launched from Steam (whose UI runs under X11 + softpipe).
+launched from Steam (whose UI runs under X11 + llvmpipe).
 
 Options:
   --no-x11            Unset DISPLAY so Wayland-capable engines / Wine (winewayland.drv)
@@ -789,7 +789,7 @@ EOF
       export MESA_LOADER_DRIVER_OVERRIDE=zink
     fi
 
-    if [ -n "''${ORONIX_ORIG_GALLIUM_DRIVER:-}" ] && [ "$ORONIX_ORIG_GALLIUM_DRIVER" != "softpipe" ]; then
+    if [ -n "''${ORONIX_ORIG_GALLIUM_DRIVER:-}" ]; then
       export GALLIUM_DRIVER="$ORONIX_ORIG_GALLIUM_DRIVER"
     else
       export GALLIUM_DRIVER=zink

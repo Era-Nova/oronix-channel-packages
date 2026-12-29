@@ -1,0 +1,18 @@
+--- a/src/gallium/auxiliary/gallivm/lp_bld_misc.cpp
++++ b/src/gallium/auxiliary/gallivm/lp_bld_misc.cpp
+@@ -335,6 +335,15 @@
+         ++f) {
+       MAttrs.push_back(((*f).second ? "+" : "-") + (*f).first().str());
+    }
++#if DETECT_ARCH_AARCH64
++   /* The host CPU name implies every SVE extension that core can have, while the
++    * kernel lists only the ones it enabled; turn off the ones it does not list.
++    */
++   for (const char *ext : {"sve", "sve2"}) {
++      if (!features.lookup(ext))
++         MAttrs.push_back(std::string("-") + ext);
++   }
++#endif
+ #elif DETECT_ARCH_X86 || DETECT_ARCH_X86_64
+    /*
+     * Because we can override cpu caps with environment variables,

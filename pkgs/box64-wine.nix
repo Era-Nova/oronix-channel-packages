@@ -1,6 +1,7 @@
 {
   pkgs,
   pkgsX86,
+  mesa,
   lib,
 }:
 
