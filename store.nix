@@ -21,7 +21,7 @@
     wm-niri = {
       package = packages.wm-niri;
       name = { en = "Niri Desktop (oronix-wm-niri)"; zh-CN = "Niri 桌面 (oronix-wm-niri)"; };
-      description = { en = "Official Niri-inspired horizontal scrolling Linux desktop workbench for Oronix with touch gestures, spring animations, and zero-copy compositing."; zh-CN = "Oronix 官方 Niri 风格横向卷轴桌面工作台，支持触控手势、弹簧动画与零拷贝硬件合成，安装后在应用列表点击即可启动。"; };
+      description = { en = "Niri-inspired horizontal scrolling Linux desktop workbench for Oronix with touch gestures, spring animations, and zero-copy compositing."; zh-CN = "Niri 风格的横向卷轴桌面工作台，支持触控手势、弹簧动画与零拷贝硬件合成，安装后在应用列表点击即可启动。"; };
       categories = [ "recommended" "tools" "oronix" ];
       tags = [ "desktop" "wm" "niri" "window-manager" "wayland" "oronix" ];
     };
@@ -224,7 +224,7 @@
     gh = {
       package = pkgs.gh;
       name = { en = "GitHub CLI"; zh-CN = "GitHub CLI (gh)"; };
-      description = { en = "Official command-line tool for GitHub pull requests, issues, releases, and Actions."; zh-CN = "GitHub 官方命令行工具，在终端直接管理 PR、Issue、Release 与 Actions。"; };
+      description = { en = "Command-line tool for GitHub pull requests, issues, releases, and Actions."; zh-CN = "GitHub 命令行工具，在终端直接管理 PR、Issue、Release 与 Actions。"; };
       categories = [ "dev" ];
       tags = [ "github" "git" "cli" "pr" ];
     };
@@ -343,7 +343,7 @@
     vulkan-tools = {
       package = pkgs.vulkan-tools;
       name = { en = "Vulkan Tools"; zh-CN = "Vulkan 工具集"; };
-      description = { en = "Official Khronos Vulkan diagnostic utilities including vulkaninfo and vkcube."; zh-CN = "Khronos 官方 Vulkan 诊断工具集，包含 vulkaninfo 与 vkcube 测试程序。"; };
+      description = { en = "Khronos Vulkan diagnostic utilities including vulkaninfo and vkcube."; zh-CN = "Khronos Vulkan 诊断工具集，包含 vulkaninfo 与 vkcube 测试程序。"; };
       categories = [ "tools" ];
       tags = [ "vulkan" "gpu" "diagnostics" "vkcube" ];
     };

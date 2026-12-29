@@ -5,7 +5,7 @@
   # names the mirror tried after this one.
   nix = {
     official = {
-      name = "Official (cache.nixos.org)";
+      name = "cache.nixos.org";
       store = "https://cache.nixos.org";
       channels = "https://channels.nixos.org";
       region = "global";

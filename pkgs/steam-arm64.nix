@@ -847,7 +847,7 @@ pkgs.buildEnv {
   ];
   pathsToLink = [ "/bin" ];
   meta = {
-    description = "Experimental native ARM64 Steam & SteamCMD runtime bootstrapper for Oronix (downloads official Valve binaries on first run)";
+    description = "Experimental native ARM64 Steam & SteamCMD runtime bootstrapper for Oronix (downloads Valve binaries on first run)";
     license = lib.licenses.mit;
     platforms = [ "aarch64-linux" ];
   };
