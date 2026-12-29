@@ -1,8 +1,8 @@
-# Builds the drivers listed in gpu.nix from the versions in gpu/drivers.json. A host side, and a guest side
-# taken from a release, name a source file by url and sha256 and the member to take from it; a guest side
-# built here names the Mesa commit, the upstream patch sets and the gpu/patches files it is built from. The
-# sources are store paths too, pushed to the channel cache with the builds, so a driver can be rebuilt after
-# its upstream release or repository is gone.
+# Builds the drivers listed in gpu.nix from the versions in gpu/drivers.json. A host side, and a guest
+# side taken from a release, name a source file by url and sha256 and the path of the library inside it;
+# a guest side built here names the Mesa commit, the upstream patch sets and the gpu/patches files it is
+# built from. The sources are store paths too, pushed to the channel cache with the builds, so a driver can
+# be rebuilt after its upstream release or repository is gone.
 { pkgs, lib }:
 let
   drivers = import ../gpu.nix;
@@ -13,14 +13,12 @@ let
 
   source = side: pkgs.fetchurl { inherit (side) url sha256; };
 
-  # Unpacks the source and copies the one file `path` names (a glob) to $member.
+  # Unpacks the source; the library is the member at `path`.
   takeMember = side: ''
     mkdir src && cd src
     unpackFile "$src"
-    set -- ${side.path}
-    [ "$#" = 1 ] && [ -f "$1" ] || { echo "${side.path} matches $# files: $*" >&2; exit 1; }
-    member=$PWD/$1
     cd ..
+    member=$PWD/src/${lib.escapeShellArg side.path}
   '';
 
   # The Android library at lib/<library>, without the build's RUNPATH; Android's linker loads it from the

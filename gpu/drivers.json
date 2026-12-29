@@ -6,9 +6,9 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "panvk-fristonerr",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/panvk-fristonerr-v4.0.1/panvk-fristonerr-v4.0.1-host.zip",
-        "sha256": "52603b79d542a6f97acc888cbe49185f014266d21b5be92578ac32e4f96a9842",
-        "path": "host/*.so",
+        "url": "https://github.com/FristOneRR/FristOneRR-Panvk-Driver/releases/download/v4.0.1/PanVK-FristOneRR-v4.0.1.zip",
+        "sha256": "d047e424f2a12662e35e74d8c6c680756b6dafe163107ab9485e303be743f4a5",
+        "path": "libvulkan_panfrost.so",
         "minApi": 30
       }
     },
@@ -18,9 +18,9 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "panvk-fristonerr",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/panvk-fristonerr-v4.0.0/panvk-fristonerr-v4.0.0-host.zip",
-        "sha256": "eda74d2844c391845031a981aa47ee4befda2de801a390de04f527bc70f740be",
-        "path": "host/*.so",
+        "url": "https://github.com/FristOneRR/FristOneRR-Panvk-Driver/releases/download/v4.0.0/PanVK-FristOneRR-v4.0.0.zip",
+        "sha256": "7d08faf29e1e0278bbff285e8cf20b0e3781f9edde40b4f9f013ccb98ead4849",
+        "path": "libvulkan_panfrost.so",
         "minApi": 30
       }
     },
@@ -30,9 +30,9 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "panvk-fristonerr",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/panvk-fristonerr-v3.7.0/panvk-fristonerr-v3.7.0-host.zip",
-        "sha256": "8a62641642fb506ba690e7327841f6ec7bb8222e5d230b91511253deef4f254a",
-        "path": "host/*.so",
+        "url": "https://github.com/FristOneRR/FristOneRR-Panvk-Driver/releases/download/v3.7.0/PanVK-FristOneRR-V.3.7.0.zip",
+        "sha256": "6e9129a3b9db5204c315df2ba5836fb88dea063686a0d11426de992e9e2409c5",
+        "path": "libvulkan_panfrost.so",
         "minApi": 30
       }
     }
@@ -110,7 +110,7 @@
       "host": {
         "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/panvk-kbase-v27.0.0-oronix.2/panvk-universal-panvk-kbase-v27.0.0-oronix.2-host.zip",
         "sha256": "8d40266492446d3d660e0ecc7b1c39563fe4d5804786c76e5b7c59edd19c3cf6",
-        "path": "host/*.so",
+        "path": "host/libvulkan_panfrost.so",
         "minApi": 28
       },
       "guest": {
@@ -127,7 +127,7 @@
       "host": {
         "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/panvk-kbase-v27.0.0-oronix.1/panvk-universal-panvk-kbase-v27.0.0-oronix.1-host.zip",
         "sha256": "80105db580895dee4541ec31e4f5184f7a12509372a275ac71bbc5fe17d0438c",
-        "path": "host/*.so",
+        "path": "host/libvulkan_panfrost.so",
         "minApi": 28
       },
       "guest": {
@@ -144,15 +144,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227-r2/turnip-710-720-test-v27.0.0-20261227-r2-host.zip",
-        "sha256": "3e5c8026db3af07839a9ffaadb27c0668c5d669b7c4528634a07ed5413d0836c",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227-r2/Turnip-v27.0.0-20261227-r2-710-720-Test.zip",
+        "sha256": "91cd20de48b97adfc336dd61c2471cb03a03536094ea079a89ae05567e25aa8e",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227-r2/turnip-710-720-test-v27.0.0-20261227-r2-guest.zip",
-        "sha256": "69a1992c7784901f7292a7b603cb1ff1cbec8a99a0ba81e4617276bcea696783",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227-r2/Turnip-v27.0.0-20261227-r2-710-720-Test-Linux.zip",
+        "sha256": "6cf4e69d105c306d51d3d8c65a78627341ee28e1842a726d947dfb124690bd31",
+        "path": "libvulkan_freedreno.so"
       }
     },
     {
@@ -161,15 +161,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227/turnip-710-720-test-v27.0.0-20261227-host.zip",
-        "sha256": "81ae2cc5dc57b1dbe4eefb23f85bc4977e5f3b3b5221f03daf2f874907ac4e5d",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227/Turnip-v27.0.0-20261227-710-720-Test.zip",
+        "sha256": "f67d288936055edefe5a56fad1b9f610f8cc82c52568abe7a0c883a68ef6497a",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227/turnip-710-720-test-v27.0.0-20261227-guest.zip",
-        "sha256": "58cb963aa0bacc8dd3f6312f1b1b480b9ff7438b25e84c8cdd1ae7c4da6231bc",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227/Turnip-v27.0.0-20261227-710-720-Test-Linux.zip",
+        "sha256": "824d9615514da8eb61d5f69d06ebfdc8eb5349ee236f27ab53938b540198673a",
+        "path": "libvulkan_freedreno.so"
       }
     },
     {
@@ -178,15 +178,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261226-r2/turnip-710-720-test-v27.0.0-20261226-r2-host.zip",
-        "sha256": "6a33e58e32e71af9b66d1cba806fac5d21ed49645050752b48d24e4041441810",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261226-r2/Turnip-v27.0.0-20261226-r2-710-720-Test.zip",
+        "sha256": "b2cac3a2d90fe519d38d935cef787fb400e6cf4fc2b55ec652be4bb1bf4e2b67",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261226-r2/turnip-710-720-test-v27.0.0-20261226-r2-guest.zip",
-        "sha256": "2e199dde71d0be624719ba347d3657b9c4d291e330368d92c82ecdb4ffc19201",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261226-r2/Turnip-v27.0.0-20261226-r2-710-720-Test-Linux.zip",
+        "sha256": "ad5605d463ff57d03104d6bc8e7df3d73021bfee593e59181f71f8af65627f67",
+        "path": "libvulkan_freedreno.so"
       }
     }
   ],
@@ -197,15 +197,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227-r2/turnip-8g2-oneui-v27.0.0-20261227-r2-host.zip",
-        "sha256": "7dc788f793f6b604faf8a967118bdb99260a82bf0e632a07fc46a0a3a77087e7",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227-r2/Turnip-v27.0.0-20261227-r2-8G2-OneUI.zip",
+        "sha256": "42d90ee78fab9a3753c7214db71e1dccab2e54375fc663c02d3d50ff530e2975",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227-r2/turnip-8g2-oneui-v27.0.0-20261227-r2-guest.zip",
-        "sha256": "c5237dfc4540d4b5bbb8bab1ac9e72a2e47eff07c0f19632f429aa2d5404002d",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227-r2/Turnip-v27.0.0-20261227-r2-8G2-OneUI-Linux.zip",
+        "sha256": "4830e53bb6c0f7ddedcf2d0341cff1b0ce16b7e287ddb386fdb97d753245b06c",
+        "path": "libvulkan_freedreno.so"
       }
     },
     {
@@ -214,15 +214,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227/turnip-8g2-oneui-v27.0.0-20261227-host.zip",
-        "sha256": "9e630fc0be487ca73fa352af179f16f7f4e94b9c55673d4b1e03cb5fab78c264",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227/Turnip-v27.0.0-20261227-8G2-OneUI.zip",
+        "sha256": "65b852afb74b28bf57ff331e4f7e665bdd396294b9d15ef9de2cb925093b7016",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227/turnip-8g2-oneui-v27.0.0-20261227-guest.zip",
-        "sha256": "df3730c704d00ca8e3c22d9d623144bf1aba4f554507994035a3710ff51a0a3f",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227/Turnip-v27.0.0-20261227-8G2-OneUI-Linux.zip",
+        "sha256": "6b844dc90b01d003ef5e59c3d743a26b526eae7ab997b4a1d782046165731c61",
+        "path": "libvulkan_freedreno.so"
       }
     },
     {
@@ -231,15 +231,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261226-r2/turnip-8g2-oneui-v27.0.0-20261226-r2-host.zip",
-        "sha256": "36025967b7031d9ffcc0411a90a1643fb0a17f8f3b31caca7197499f65862f7d",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261226-r2/Turnip-v27.0.0-20261226-r2-8G2-OneUI.zip",
+        "sha256": "5458f79bb1398408f488161f49015835b9a7e2daa5c04d1a588f85395830f3ac",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261226-r2/turnip-8g2-oneui-v27.0.0-20261226-r2-guest.zip",
-        "sha256": "c3e379e7addd5c96304236f4d41979937f876fe98b967fb12e78c786ea53ab19",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261226-r2/Turnip-v27.0.0-20261226-r2-8G2-OneUI-Linux.zip",
+        "sha256": "7253476aaf99018f2f56683752a750ca88e05bb3eb50470d95ead4e20502f029",
+        "path": "libvulkan_freedreno.so"
       }
     }
   ],
@@ -250,15 +250,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227-r2/turnip-a8xx-v27.0.0-20261227-r2-host.zip",
-        "sha256": "f85cf7960d54e00424f43bdc637ab677acab53c36da860db877888d00240453c",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227-r2/Turnip-v27.0.0-20261227-r2-A8xx.zip",
+        "sha256": "8b420797df5299862bed19dd77421a098d5b0a9eb97cf702c4218c68fcaca375",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227-r2/turnip-a8xx-v27.0.0-20261227-r2-guest.zip",
-        "sha256": "2189d87261e62a2a5e8325819d2aebb0710e93fad511d0f83e5f2f1267e9347e",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227-r2/Turnip-v27.0.0-20261227-r2-A8xx-Linux.zip",
+        "sha256": "f74a85ba375a362c274295c780c21b8f55afe58ab4b33665cd2c5dd5daf351ea",
+        "path": "libvulkan_freedreno.so"
       }
     },
     {
@@ -267,15 +267,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227/turnip-a8xx-v27.0.0-20261227-host.zip",
-        "sha256": "212d31b4208868ed8fb53cb08a14f4f2e498db6a51ab5aa6b0536100394db177",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227/Turnip-v27.0.0-20261227-A8xx.zip",
+        "sha256": "5a41497059c54c9b2d301835fd2164365a105eca797d74ea9bd1001924310bd1",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227/turnip-a8xx-v27.0.0-20261227-guest.zip",
-        "sha256": "293bc05fdfdb9b19b24855fc2935623ae47f30f8980ee9fb587a59744df452e4",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227/Turnip-v27.0.0-20261227-A8xx-Linux.zip",
+        "sha256": "50241cf1a743d48efdd201fa65040eac0488312ce42120b3fbba44d25d525d8e",
+        "path": "libvulkan_freedreno.so"
       }
     },
     {
@@ -284,15 +284,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261226-r2/turnip-a8xx-v27.0.0-20261226-r2-host.zip",
-        "sha256": "c2b362b888a303b00181153c5fac6ff5b119013447cdfea7009d2743e62801a8",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261226-r2/Turnip-v27.0.0-20261226-r2-A8xx.zip",
+        "sha256": "949c31f6f696c57032ff1f284ddb7f39e9c08b73f86149bd707c66197ddb568f",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261226-r2/turnip-a8xx-v27.0.0-20261226-r2-guest.zip",
-        "sha256": "aa1fe7a1ce2a52ca535c045c7324d6ad7d7be0df9cc75a72e259ec2135926162",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261226-r2/Turnip-v27.0.0-20261226-r2-A8xx-Linux.zip",
+        "sha256": "1b5f0195ef175194efdb1b639208a6ae8c76528937ad1661f9e6c78df4de3f20",
+        "path": "libvulkan_freedreno.so"
       }
     }
   ],
@@ -303,15 +303,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227-r2/turnip-banners-aio-v27.0.0-20261227-r2-host.zip",
-        "sha256": "f68fbff23c91e991c483998027bfa97bd8afe061aaa364dcb5fb62533d6fe3c8",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227-r2/Turnip-v27.0.0-20261227-r2-Banners-AIO.zip",
+        "sha256": "81d8e17c19c68b92976008a28d8e50fab9ea13d301e7d6040b8efee19ac40486",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227-r2/turnip-banners-aio-v27.0.0-20261227-r2-guest.zip",
-        "sha256": "5b732476fae58c450800b18ca0ed147d629130dbcdafce7d1c01d77b5b66cfcf",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227-r2/Turnip-v27.0.0-20261227-r2-Banners-AIO-Linux.zip",
+        "sha256": "96376f046cd146cedfc2198f9ddadf7161a0537910ad6f8948302d377bc3e83c",
+        "path": "libvulkan_freedreno.so"
       }
     },
     {
@@ -320,15 +320,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227/turnip-banners-aio-v27.0.0-20261227-host.zip",
-        "sha256": "e51229a6e28ca6f44441948f4dfea1532b0416f932f20156da21f9073e39ae1a",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227/Turnip-v27.0.0-20261227-Banners-AIO.zip",
+        "sha256": "67c65462129b24949b728b9cbf4d30b8db9d54923018448104dc67dba663a3d1",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227/turnip-banners-aio-v27.0.0-20261227-guest.zip",
-        "sha256": "42e41017f404fcf8f40aad7bab073071593191a707658ea084985b33279f361f",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227/Turnip-v27.0.0-20261227-Banners-AIO-Linux.zip",
+        "sha256": "842a6dc947c629c50e9656f5299adf9d86eb47f04e05dae7877d21b040109cbe",
+        "path": "libvulkan_freedreno.so"
       }
     },
     {
@@ -337,15 +337,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261226-r2/turnip-banners-aio-v27.0.0-20261226-r2-host.zip",
-        "sha256": "edb3524b4d3ca8fb9e5cfd6bd99c98197f410776f5a599bea9bb94cfd64616c5",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261226-r2/Turnip-v27.0.0-20261226-r2-Banners-AIO.zip",
+        "sha256": "dba003ad0b221b50f76bdb2c443514a913fc09b278a18706326d2c135f6f87d9",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261226-r2/turnip-banners-aio-v27.0.0-20261226-r2-guest.zip",
-        "sha256": "263c6b8ca6a829d1ebfdd7e2743bb35941bde782d3e8c65c40e483ec0641ab7b",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261226-r2/Turnip-v27.0.0-20261226-r2-Banners-AIO-Linux.zip",
+        "sha256": "80bd07da32276cacd87093f186df9a0f102482f9b7f2b0b757afb9c2d448f726",
+        "path": "libvulkan_freedreno.so"
       }
     }
   ],
@@ -356,9 +356,9 @@
       "vulkanApiVersion": "1.4.368",
       "recipe": "turnip-lfdevs",
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-lfdevs-mesa-27.0.0-devel-20261129-r2/turnip-lfdevs-mesa-27.0.0-devel-20261129-r2-guest.zip",
-        "sha256": "7879b024c3cd744dca55955e1ff95244d01835290c04307d691e8e87ed39b868",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/lfdevs/mesa-for-android-container/releases/download/mesa-27.0.0-devel-20261129-r2/mesa-for-android-container_27.0.0-devel-20261129-r2_debian_trixie_arm64.tar.gz",
+        "sha256": "1ac857cee1c491689f24b6cba77ac13cd255e26dc082e666e66b806c13192e44",
+        "path": "usr/lib/aarch64-linux-gnu/libvulkan_freedreno.so"
       }
     },
     {
@@ -367,9 +367,9 @@
       "vulkanApiVersion": "1.4.368",
       "recipe": "turnip-lfdevs",
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-lfdevs-mesa-27.0.0-devel-20261129-r1/turnip-lfdevs-mesa-27.0.0-devel-20261129-r1-guest.zip",
-        "sha256": "330105f116dabfcb3fc100a2ffc05aa59f8508ef28cd40905364674b38ac23c0",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/lfdevs/mesa-for-android-container/releases/download/mesa-27.0.0-devel-20261129-r1/mesa-for-android-container_27.0.0-devel-20261129-r1_debian_trixie_arm64.tar.gz",
+        "sha256": "138fe238957512eeeffaff09035190462cf23cc65f6185bd50b0a5005dac9370",
+        "path": "usr/lib/aarch64-linux-gnu/libvulkan_freedreno.so"
       }
     },
     {
@@ -378,9 +378,9 @@
       "vulkanApiVersion": "1.4.368",
       "recipe": "turnip-lfdevs",
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-lfdevs-mesa-27.0.0-devel-20261129/turnip-lfdevs-mesa-27.0.0-devel-20261129-guest.zip",
-        "sha256": "8e0b4ecc259cc5a2c9ce31a8a012bcff22dc1af6b79abc2038ad3410ae6e414f",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/lfdevs/mesa-for-android-container/releases/download/mesa-27.0.0-devel-20261129/mesa-for-android-container_27.0.0-devel-20261129_debian_trixie_arm64.tar.gz",
+        "sha256": "509b65ac178c9a4ed016a2f90212ea42e4b00c4fdd092b64b803858e8276ae5d",
+        "path": "usr/lib/aarch64-linux-gnu/libvulkan_freedreno.so"
       }
     }
   ],
@@ -391,9 +391,9 @@
       "vulkanApiVersion": "1.4.367",
       "recipe": "turnip-peanuts",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-peanuts-P1-Fix/turnip-peanuts-p1-fix-host.zip",
-        "sha256": "cb098a4d384b68cd9883c1279d429db1fb17f05d21142113be0918346e6960a9",
-        "path": "host/*.so",
+        "url": "https://github.com/Alliance-Sky/turnip-peanuts-native/releases/download/P1-Fix/Turnip_A6xx_A7xx_P1-Fix.zip",
+        "sha256": "ac79618a3990e9f89672ad449de7bfe8103575ac87914c955e17f1357e833617",
+        "path": "vulkan.ad0xxx.so",
         "minApi": 30
       }
     },
@@ -403,9 +403,9 @@
       "vulkanApiVersion": "1.4.367",
       "recipe": "turnip-peanuts",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-peanuts-turnip-peanuts-2648b2059f-r42/turnip-peanuts-turnip-peanuts-2648b2059f-r42-host.zip",
-        "sha256": "1f4ea6ee20e363522c145b2a902c3277e0255fd628e9b98853a3fd89b5d96251",
-        "path": "host/*.so",
+        "url": "https://github.com/Alliance-Sky/turnip-peanuts-native/releases/download/turnip-peanuts-2648b2059f-r42/Turnip-Peanuts-A6xx-A7xx-27.0.0-devel-2648b2059f.zip",
+        "sha256": "66fadd8c10c013127adaed1a07de5906ae0407ec2e63581cb2e1b088071ea406",
+        "path": "vulkan.ad0xxx.so",
         "minApi": 30
       }
     }
@@ -417,9 +417,9 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-peanuts",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-peanuts-P1-Fix/turnip-peanuts-a8xx-p1-fix-host.zip",
-        "sha256": "a1d1d18d7e8ee42522e6696049e9a42766325522fed34503eccea06074245c3f",
-        "path": "host/*.so",
+        "url": "https://github.com/Alliance-Sky/turnip-peanuts-native/releases/download/P1-Fix/Turnip_A8xx_P1-Fix.zip",
+        "sha256": "343b2c29fd26dc705af3d92b1403b156f485ad5076855521621ea9f4530a1f27",
+        "path": "vulkan.ad0xxx.so",
         "minApi": 30
       }
     },
@@ -429,9 +429,9 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-peanuts",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-peanuts-turnip-peanuts-2648b2059f-r42/turnip-peanuts-a8xx-turnip-peanuts-2648b2059f-r42-host.zip",
-        "sha256": "467435400a308424c23b801c597a7ad3a4cac389a62975cfd07af198093ec406",
-        "path": "host/*.so",
+        "url": "https://github.com/Alliance-Sky/turnip-peanuts-native/releases/download/turnip-peanuts-2648b2059f-r42/Turnip-Peanuts-A8xx-Gen8-27.0.0-devel-b6d490eaa1.zip",
+        "sha256": "e3a26b6eb2f7ea8d3f5e9cbabde7b610f31eca274549452320621ff2e2851d4b",
+        "path": "vulkan.ad0xxx.so",
         "minApi": 30
       }
     }
@@ -443,15 +443,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227-r2/turnip-standard-v27.0.0-20261227-r2-host.zip",
-        "sha256": "756781d6c8043d5ac60c967e1873319f95d82c86f10faf184c0cd8d99c3a6492",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227-r2/Turnip-v27.0.0-20261227-r2.zip",
+        "sha256": "6d712b126818272539ffcc2eb0920fff0da520f92a22513a9aff06d72937e507",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227-r2/turnip-standard-v27.0.0-20261227-r2-guest.zip",
-        "sha256": "78bdb3a5d9543260a6f897772312bf1215d32a7c86c925b0da416c3c2df41425",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227-r2/Turnip-v27.0.0-20261227-r2-Linux.zip",
+        "sha256": "9d96c37e684025c904ed2cc0e627b5811543dd5631224c998b1f3f2efc820638",
+        "path": "libvulkan_freedreno.so"
       }
     },
     {
@@ -460,15 +460,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227/turnip-standard-v27.0.0-20261227-host.zip",
-        "sha256": "835d33c450e26f57cdb2d5f27ec086b80178c56ed7a95aa145f1d7a2e9384c2c",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227/Turnip-v27.0.0-20261227.zip",
+        "sha256": "dbd74edb477e0b3b28bcd2707dd8bda62c3e4f6cf201232a444a2b52d3e1f18d",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261227/turnip-standard-v27.0.0-20261227-guest.zip",
-        "sha256": "f0bee0b82c26b3069f9f75dc0b5d954880563d10423a67d25e8ac23a61073df2",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261227/Turnip-v27.0.0-20261227-Linux.zip",
+        "sha256": "91c1dcab0d75d844f6d076d9fdf85e5048e45e236b05c6b249debcd0c50b6044",
+        "path": "libvulkan_freedreno.so"
       }
     },
     {
@@ -477,15 +477,15 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261226-r2/turnip-standard-v27.0.0-20261226-r2-host.zip",
-        "sha256": "da4180427c5fd9f3c50550e07632a87fbc3ba25535a82d01365afbb47bb326c8",
-        "path": "host/*.so",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261226-r2/Turnip-v27.0.0-20261226-r2.zip",
+        "sha256": "28620d168daa8d4a82446c70341e60feccccdb02f065441429c95351fe959045",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-banner-v27.0.0-20261226-r2/turnip-standard-v27.0.0-20261226-r2-guest.zip",
-        "sha256": "03be33d833090e43f8e836ee84996cb009fa5216c41473f67d6b19415dbfe2e9",
-        "path": "guest/lib/libvulkan_freedreno.so"
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261226-r2/Turnip-v27.0.0-20261226-r2-Linux.zip",
+        "sha256": "e4db12dcd1b563cdb251729e3e2fe2811fdcc3908553dd07fa9e361d61bb4c7a",
+        "path": "libvulkan_freedreno.so"
       }
     }
   ],
@@ -496,9 +496,9 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-stevenmxz",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-stevenmxz-v27-r4/turnip-stevenmxz-v27-r4-host.zip",
-        "sha256": "4e41adf660b8631256d123054b0ed120ef6a3c4276f321f5e0f7b287228b89c2",
-        "path": "host/*.so",
+        "url": "https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/download/v27-r4/Turnip_v27.0.0-R4.zip",
+        "sha256": "d4405b137f5938ee5de11f70a718bd81786d1607420e205d62ad35d63ea4aed6",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       }
     },
@@ -508,9 +508,9 @@
       "vulkanApiVersion": "1.4.368",
       "recipe": "turnip-stevenmxz",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-stevenmxz-v40/turnip-stevenmxz-v40-host.zip",
-        "sha256": "db891fb95390c66fb7ba87493c399b4503fdc137fc0bfb96adc5389460dc623a",
-        "path": "host/*.so",
+        "url": "https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/download/v40/Turnip_v27.0.0-R3.zip",
+        "sha256": "3a3da776b614550fe8822363bfe7bacca8bc22a5e743d221c196333a54a07add",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       }
     },
@@ -520,9 +520,9 @@
       "vulkanApiVersion": "1.4.367",
       "recipe": "turnip-stevenmxz",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-stevenmxz-v39/turnip-stevenmxz-v39-host.zip",
-        "sha256": "886b02c8996642b2ce3494be09a69402d8481e097bf07599008904dcb95f2ca9",
-        "path": "host/*.so",
+        "url": "https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/download/v39/Turnip_v27.0.0-R2.zip",
+        "sha256": "8d30be022582d0c03b1918c019540491d00439e14e9e5e1359fe0bb19004f781",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       }
     }
@@ -534,9 +534,9 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-stevenmxz",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-stevenmxz-v27-r4/turnip-stevenmxz-gen8-v27-r4-host.zip",
-        "sha256": "47078537c2ba2024cbcb8e4dcd6f11d0022eac8cf307ca7fa742ad32ea2c289b",
-        "path": "host/*.so",
+        "url": "https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/download/v27-r4/Turnip_Gen8_V41.zip",
+        "sha256": "7de273e2f306beaa3134d64e922f15ddd0a4a841a062e81b1d8a4877b4ae6906",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       }
     },
@@ -546,9 +546,9 @@
       "vulkanApiVersion": "1.4.367",
       "recipe": "turnip-stevenmxz",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-stevenmxz-v39/turnip-stevenmxz-gen8-v39-host.zip",
-        "sha256": "f3970339539a3e84c075a9319c48f5ec3abd71e57490ee878607aa8ebac15fdc",
-        "path": "host/*.so",
+        "url": "https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/download/v39/Turnip_Gen8_V39.zip",
+        "sha256": "572e415c11b636ea2a4c4968c60a9b24e459302549c8ea38e814dbd07e40654d",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       }
     },
@@ -558,9 +558,9 @@
       "vulkanApiVersion": "1.4.363",
       "recipe": "turnip-stevenmxz",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-stevenmxz-v27.0.0-R1/turnip-stevenmxz-gen8-v27.0.0-r1-host.zip",
-        "sha256": "5af28fc5d1895b655c93caf75a33095f57824d18103a9932789cdd69599b94be",
-        "path": "host/*.so",
+        "url": "https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/download/v27.0.0-R1/Turnip_Gen8_V38.zip",
+        "sha256": "642cb514534dc6b712ce0fb16aa76db566359b6c8542f0577f8ba6dd3aff8674",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       }
     }
@@ -572,9 +572,9 @@
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-stevenmxz",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-stevenmxz-v27-r4/turnip-stevenmxz-oneui-v27-r4-host.zip",
-        "sha256": "cdd1e90f7d38510d4d52f3ca087414ad54de95fded1504fc0d6dbccab0d71d5d",
-        "path": "host/*.so",
+        "url": "https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/download/v27-r4/Turnip_v27.0.0-R4-Oneui.zip",
+        "sha256": "d76551863ced6e311bbaa906ba1213a09573b3f33b608f09f9de97fed1c6de51",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       }
     },
@@ -584,9 +584,9 @@
       "vulkanApiVersion": "1.4.367",
       "recipe": "turnip-stevenmxz",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-stevenmxz-v39/turnip-stevenmxz-oneui-v39-host.zip",
-        "sha256": "6f310b9ceb2e669642332216acee98b1e7d48f7e11f3eeed5b89d77fafb91bf1",
-        "path": "host/*.so",
+        "url": "https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/download/v39/Turnip_v27.0.0-R2-Oneui.zip",
+        "sha256": "a397a00394aab5a5acc2901d98c98dcf9d2ac4169f12464d654eb51dab92ac03",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       }
     },
@@ -596,9 +596,9 @@
       "vulkanApiVersion": "1.4.363",
       "recipe": "turnip-stevenmxz",
       "host": {
-        "url": "https://github.com/Era-Nova/oronix-gpu/releases/download/turnip-stevenmxz-v27.0.0-R1/turnip-stevenmxz-oneui-v27.0.0-r1-host.zip",
-        "sha256": "6e5e30a9bac23a0ac8e3936f76dbdac9014ba0f2ead566346f4f6fc49a3c7f76",
-        "path": "host/*.so",
+        "url": "https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/download/v27.0.0-R1/Turnip_v27.0.0-R1-Oneui.zip",
+        "sha256": "e5b6ac03977cfbfb26608eefcbfc5117ed2189db1ddc1687aa98ea84a3429784",
+        "path": "libvulkan_freedreno.so",
         "minApi": 30
       }
     }
