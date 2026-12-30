@@ -71,12 +71,6 @@ in
       test -x "${ps.gpu-tools}/bin/oronix-gpu-smoke"
       sh -n "${ps.gpu-tools}/bin/oronix-gpu-smoke"
       for bin in \
-        "${ps.box64-wine}/bin/oronix-box64" \
-        "${ps.box64-wine}/bin/oronix-wine" \
-        "${ps.box64-wine}/bin/oronix-dxvk-setup" \
-        "${ps.box64-wine}/bin/oronix-wine-run" \
-        "${ps.box64-wine}/bin/oronix-wine-dxvk" \
-        "${ps.box64-wine}/bin/wineserver" \
         "${ps.steam-arm64}/bin/oronix-steam-arm64" \
         "${ps.steam-arm64}/bin/oronix-steamcmd-arm64" \
         "${ps.steam-arm64}/bin/oronix-gpu-run"; do
@@ -186,6 +180,9 @@ in
         #    & bases.cli.runtime stays lean (no python3/desktop)
         test -x "${deskRt}/bin/unzip"
         test -x "${deskRt}/bin/patchelf"
+        test -r "${deskRt}/share/nix-ld/lib/libEGL.so.1"
+        test -r "${deskRt}/share/nix-ld/lib/libvulkan.so.1"
+        test -r "${deskRt}/share/nix-ld/lib/libgbm.so.1"
         test ! -e "${deskRt}/bin/auto-patchelf"
         test ! -e "${deskRt}/share/oronix-build-tools"
 

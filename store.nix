@@ -361,13 +361,6 @@
       categories = [ "tools" ];
       tags = [ "opengl" "gpu" "benchmark" "zink" ];
     };
-    box64-wine = {
-      package = packages.box64-wine;
-      name = { en = "Box64 + Wine + DXVK Runtime"; zh-CN = "Box64 + Wine + DXVK 运行时"; };
-      description = { en = "Zero-compile ARM64 Box64 + x86_64 Wine WoW64 (Wayland) + DXVK wrapper suite for Oronix."; zh-CN = "零编译 ARM64 Box64 + x86_64 Wine WoW64（Wayland）与 DXVK 封装运行时。"; };
-      categories = [ "oronix" ];
-      tags = [ "wine" "box64" "dxvk" "windows" "arm64" ];
-    };
     gpu-tools = {
       package = packages.gpu-tools;
       name = { en = "Oronix GPU Tools"; zh-CN = "Oronix GPU 检测工具"; };

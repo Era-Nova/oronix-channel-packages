@@ -14,7 +14,6 @@
     let
       system = "aarch64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
-      pkgsX86 = nixpkgs.legacyPackages.x86_64-linux;
       pkgsUnfree = import nixpkgs {
         inherit system;
         config.allowUnfree = true;
@@ -40,10 +39,6 @@
           gpu-tools = import ./pkgs/gpu-tools.nix { inherit pkgs lib; };
           ai-tools = import ./pkgs/ai-tools.nix { inherit pkgs lib; };
           wm-niri = inputs.wm-niri.packages.${system}.default;
-          box64-wine = import ./pkgs/box64-wine.nix {
-            inherit pkgs pkgsX86 lib;
-            mesa = common.mkMesa pkgs;
-          };
           steam-arm64 = import ./pkgs/steam-arm64.nix {
             inherit pkgs lib;
             mesa = common.mkMesa pkgs;
