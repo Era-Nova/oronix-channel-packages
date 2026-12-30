@@ -180,6 +180,9 @@ in
         #    & bases.cli.runtime stays lean (no python3/desktop)
         test -x "${deskRt}/bin/unzip"
         test -x "${deskRt}/bin/patchelf"
+        test -r "${deskRt}/share/nix-ld/lib/libEGL.so.1"
+        test -r "${deskRt}/share/nix-ld/lib/libvulkan.so.1"
+        test -r "${deskRt}/share/nix-ld/lib/libgbm.so.1"
         test ! -e "${deskRt}/bin/auto-patchelf"
         test ! -e "${deskRt}/share/oronix-build-tools"
 
