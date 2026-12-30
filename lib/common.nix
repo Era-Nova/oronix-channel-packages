@@ -409,9 +409,12 @@ let
       extraNixLdLibs ? [ ],
     }:
     let
-      # Runtime shared libraries required by host-managed prebuilt Linux Vulkan ICDs
-      # (Turnip/PanVK) when patched to RUNPATH /run/nix-ld/lib:/run/opengl-driver/lib.
+      # Expose dependencies of host-managed Vulkan ICDs (Turnip/PanVK) via nix-ld,
+      # along with GL/EGL/GLES and Vulkan loaders and GBM for unpatched desktop ELFs.
       gpuIcdLibs = with pkgs; [
+        libglvnd
+        vulkan-loader
+        libgbm
         libdrm
         wayland
         libxcb
