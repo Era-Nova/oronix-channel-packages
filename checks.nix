@@ -111,6 +111,63 @@ in
       ' sh "$expected" "$wrap_bin")"
       test "$actual" = "$expected"
     done
+
+    check_icd() {
+      local expected="$1"
+      shift
+      env -i PATH="$PATH" "$@" "$bin/oronix-dxvk-setup" status "$TMPDIR/status" |
+        grep -Fx "Vulkan ICD: $expected"
+    }
+    check_icd /hw.json VK_ICD_FILENAMES=/hw.json
+    check_icd '(not set)' VK_DRIVER_FILES= VK_ICD_FILENAMES=/hw.json
+    check_icd /turnip.json VK_DRIVER_FILES=/turnip.json VK_ICD_FILENAMES=/old.json
+
+    # Stub only Box64 calls. Save the regedit input before oronix-wine removes it.
+    cat > "$TMPDIR/wine-probe.bash" <<'EOF'
+    [[ $0 == */oronix-box64 ]] || return 0
+    set -eu
+    [[ $2 == --version ]] && exit 0
+    test ! -f "$WINEPREFIX/.oronix-initialized"
+    case "$2" in
+      wineboot) mkdir -p "$WINEPREFIX/drive_c/windows/system32" ;;
+      regedit) cp "$WINEPREFIX/drive_c/windows/temp/''${4##*\\}" "$WINEPREFIX/init.reg" ;;
+      -w) ;;
+      *) exit 1 ;;
+    esac
+    exit 0
+    EOF
+    run_wine() {
+      env -i PATH="$PATH" HOME="$TMPDIR" BASH_ENV="$TMPDIR/wine-probe.bash" \
+        "$@" "$bin/oronix-wine" --version
+    }
+    check_bootstrap() {
+      local prefix="$TMPDIR/$1" expected="$2"
+      echo "Checking $1 prefix ($expected DXVK)"
+      shift 2
+      run_wine WINEPREFIX="$prefix" "$@"
+      test -f "$prefix/.oronix-initialized"
+      grep -Fxq '"Graphics"="wayland"' "$prefix/init.reg"
+      if [ "$expected" = install ]; then
+        "$bin/oronix-dxvk-setup" status "$prefix" | grep -F 'DLLs: 64-bit 5/5, 32-bit 5/5'
+        grep -Fxq '[HKEY_CURRENT_USER\Software\Wine\DllOverrides]' "$prefix/init.reg"
+        for dll in d3d8 d3d9 d3d10core d3d11 dxgi; do
+          grep -Fxq "\"$dll\"=\"native,builtin\"" "$prefix/init.reg"
+        done
+      else
+        test -z "$(find "$prefix/drive_c" -name '*.dll' -print -quit)"
+        if grep -F 'DllOverrides' "$prefix/init.reg"; then exit 1; fi
+      fi
+    }
+    check_bootstrap empty skip VK_DRIVER_FILES= VK_ICD_FILENAMES=/hw.json
+    check_bootstrap legacy install VK_ICD_FILENAMES=/hw.json
+    check_bootstrap software install VK_DRIVER_FILES=/lvp.json
+    check_bootstrap disabled skip VK_DRIVER_FILES=/hw.json ORONIX_WINE_DXVK=0
+
+    echo "Checking initialized prefix after changing the ICD"
+    echo keep > "$TMPDIR/empty/drive_c/windows/system32/dxgi.dll"
+    run_wine WINEPREFIX="$TMPDIR/empty" VK_DRIVER_FILES=/hw.json
+    test -f "$TMPDIR/empty/.oronix-initialized"
+    grep -Fxq keep "$TMPDIR/empty/drive_c/windows/system32/dxgi.dll"
     touch "$out"
   '';
 

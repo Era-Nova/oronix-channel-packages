@@ -231,7 +231,7 @@ let
         else
           echo "Prefix: not initialized yet"
         fi
-        vk_icd="''${VK_DRIVER_FILES:-''${VK_ICD_FILENAMES:-}}"
+        vk_icd="''${VK_DRIVER_FILES-''${VK_ICD_FILENAMES:-}}"
         if [ -n "$vk_icd" ]; then
           echo "Vulkan ICD: $vk_icd"
         else
@@ -431,7 +431,7 @@ let
         fi
 
         _want_dxvk=0
-        if [ "''${ORONIX_WINE_DXVK:-1}" != "0" ] && [ -n "''${VK_DRIVER_FILES:-''${VK_ICD_FILENAMES:-}}" ]; then
+        if [ "''${ORONIX_WINE_DXVK:-1}" != "0" ] && [ -n "''${VK_DRIVER_FILES-''${VK_ICD_FILENAMES:-}}" ]; then
           _want_dxvk=1
         fi
 
