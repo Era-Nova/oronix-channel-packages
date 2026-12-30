@@ -97,12 +97,22 @@ let
   dxvk32 = pkgsX86.dxvk.dxvk32;
   dxvk64 = pkgsX86.dxvk.dxvk64;
 
-  oronixBox64Script = pkgs.writeShellScriptBin "oronix-box64" ''
+  oronixBox64Wrapper = pkgs.runCommand "oronix-box64-wrapper" { } ''
+    mkdir -p "$out/bin"
+    cat > "$out/bin/oronix-box64" <<'EOF'
+    #!${pkgs.runtimeShell}
     set -eu
 
     BOX64_BIN="${box64Patched}/bin/box64"
+    WRAP_BIN="${builtins.placeholder "out"}/bin"
     X64_LIB_DIR="${box64X64Libs}/lib"
     UTIL_BIN="${lib.getBin pkgs.util-linux}/bin"
+
+    # Keep child lookups of box64 on this wrapper without shadowing Wine commands.
+    case "''${PATH:-}" in
+      "$WRAP_BIN"|"$WRAP_BIN":*) ;;
+      *) export PATH="$WRAP_BIN''${PATH:+:$PATH}" ;;
+    esac
 
     # Ensure lscpu is reachable without overriding user PATH precedence.
     case ":''${PATH:-}:" in
@@ -134,36 +144,6 @@ let
     export BOX64_DYNAREC_SAFEFLAGS="''${BOX64_DYNAREC_SAFEFLAGS:-1}"
     export BOX64_DYNAREC_CALLRET="''${BOX64_DYNAREC_CALLRET:-1}"
 
-    # Route child x86_64 ELF execve() inside lkernel through this RPATH-patched wrapper.
-    if [ -z "''${ORONIX_BINFMT_X86_64:-}" ]; then
-      case "$0" in
-        /*) export ORONIX_BINFMT_X86_64="$0" ;;
-        */*)
-          _oronix_dir="$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd -P || true)"
-          case "$_oronix_dir" in
-            /) export ORONIX_BINFMT_X86_64="/$(basename -- "$0")" ;;
-            /*) export ORONIX_BINFMT_X86_64="$_oronix_dir/$(basename -- "$0")" ;;
-          esac
-          unset _oronix_dir
-          ;;
-        *)
-          _oronix_self="$(command -v -- "$0" 2>/dev/null || true)"
-          case "$_oronix_self" in
-            /*) export ORONIX_BINFMT_X86_64="$_oronix_self" ;;
-            */*)
-              _oronix_dir="$(CDPATH= cd -- "$(dirname -- "$_oronix_self")" 2>/dev/null && pwd -P || true)"
-              case "$_oronix_dir" in
-                /) export ORONIX_BINFMT_X86_64="/$(basename -- "$_oronix_self")" ;;
-                /*) export ORONIX_BINFMT_X86_64="$_oronix_dir/$(basename -- "$_oronix_self")" ;;
-              esac
-              unset _oronix_dir
-              ;;
-          esac
-          unset _oronix_self
-          ;;
-      esac
-    fi
-
     # Gamepad / SDL evdev compatibility under rootless Android (no udevd / libusb).
     export SDL_JOYSTICK_DISABLE_UDEV="''${SDL_JOYSTICK_DISABLE_UDEV:-1}"
     export SDL_HINT_HIDAPI_LIBUSB="''${SDL_HINT_HIDAPI_LIBUSB:-0}"
@@ -180,6 +160,9 @@ let
     fi
 
     exec "$BOX64_BIN" "$@"
+    EOF
+    chmod 0755 "$out/bin/oronix-box64"
+    ln -s oronix-box64 "$out/bin/box64"
   '';
 
   oronixDxvkSetupScript = pkgs.writeShellScriptBin "oronix-dxvk-setup" ''
@@ -188,7 +171,7 @@ let
     DXVK64_BIN="${dxvk64}/bin"
     DXVK32_BIN="${dxvk32}/bin"
     DXVK_VER="${dxvk64.version}"
-    BOX64_WRAP="${oronixBox64Script}/bin/oronix-box64"
+    BOX64_WRAP="${oronixBox64Wrapper}/bin/oronix-box64"
     WINE_BIN="${wineX64}/bin/wine"
     WINESERVER_BIN="${wineX64}/bin/wineserver"
     FLOCK_BIN="${lib.getBin pkgs.util-linux}/bin/flock"
@@ -399,7 +382,7 @@ let
   oronixWineScript = pkgs.writeShellScriptBin "oronix-wine" ''
     set -eu
 
-    BOX64_WRAP="${oronixBox64Script}/bin/oronix-box64"
+    BOX64_WRAP="${oronixBox64Wrapper}/bin/oronix-box64"
     WINE_BIN="${wineX64}/bin/wine"
     WINESERVER_BIN="${wineX64}/bin/wineserver"
     FLOCK_BIN="${lib.getBin pkgs.util-linux}/bin/flock"
@@ -518,10 +501,9 @@ let
     exec "$BOX64_WRAP" "$WINE_BIN" "$@"
   '';
 
-  # Convenience wrapper aliases (box64, wine, winecfg, wineboot, wineserver, regedit, msiexec, winepath, wineconsole, notepad, winefile).
+  # Convenience wrapper aliases (wine, winecfg, wineboot, wineserver, regedit, msiexec, winepath, wineconsole, notepad, winefile).
   wineAliases = pkgs.runCommand "oronix-wine-aliases" { } ''
     mkdir -p "$out/bin"
-    ln -s "${oronixBox64Script}/bin/oronix-box64" "$out/bin/box64"
     ln -s "${oronixWineScript}/bin/oronix-wine" "$out/bin/wine"
     for tool in winecfg wineboot regedit msiexec winepath wineconsole notepad winefile; do
       printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "${oronixWineScript}/bin/oronix-wine" "$tool" > "$out/bin/$tool"
@@ -531,7 +513,7 @@ let
     #!/bin/sh
     export WINEPREFIX="''${WINEPREFIX:-''${XDG_DATA_HOME:-''${HOME:-/root}/.local/share}/oronix-wine/default}"
     EOF
-    printf 'exec "%s" "%s" "$@"\n' "${oronixBox64Script}/bin/oronix-box64" "${wineX64}/bin/wineserver" >> "$out/bin/wineserver"
+    printf 'exec "%s" "%s" "$@"\n' "${oronixBox64Wrapper}/bin/oronix-box64" "${wineX64}/bin/wineserver" >> "$out/bin/wineserver"
     chmod 0755 "$out/bin/wineserver"
   '';
 
@@ -613,7 +595,7 @@ let
   '';
 
   oronixWineDxvkScript = pkgs.writeShellScriptBin "oronix-wine-dxvk" ''
-    BOX64_WRAP="${oronixBox64Script}/bin/oronix-box64"
+    BOX64_WRAP="${oronixBox64Wrapper}/bin/oronix-box64"
     WINE_WRAP="${oronixWineScript}/bin/oronix-wine"
     DXVK_SETUP="${oronixDxvkSetupScript}/bin/oronix-dxvk-setup"
     WINESERVER_WRAP="${wineAliases}/bin/wineserver"
@@ -674,7 +656,7 @@ in
 pkgs.buildEnv {
   name = "oronix-box64-wine";
   paths = [
-    oronixBox64Script
+    oronixBox64Wrapper
     oronixWineScript
     oronixDxvkSetupScript
     oronixWineRunScript

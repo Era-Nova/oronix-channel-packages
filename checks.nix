@@ -71,6 +71,7 @@ in
       test -x "${ps.gpu-tools}/bin/oronix-gpu-smoke"
       sh -n "${ps.gpu-tools}/bin/oronix-gpu-smoke"
       for bin in \
+        "${ps.box64-wine}/bin/box64" \
         "${ps.box64-wine}/bin/oronix-box64" \
         "${ps.box64-wine}/bin/oronix-wine" \
         "${ps.box64-wine}/bin/oronix-dxvk-setup" \
@@ -85,6 +86,33 @@ in
       done
       touch "$out"
     '';
+
+  box64-wrapper = pkgs.runCommand "oronix-box64-wrapper-check" { } ''
+    set -euo pipefail
+    bin="${ps.box64-wine}/bin"
+    wrapper="$(readlink -f "$bin/oronix-box64")"
+    wrap_bin="$(dirname "$wrapper")"
+    test "$(readlink -f "$bin/box64")" = "$wrapper"
+    test "$(basename "$wrap_bin")" = bin
+    test "$(readlink "$wrap_bin/box64")" = oronix-box64
+    test "$(ls -A "$wrap_bin")" = $'box64\noronix-box64'
+    grep -Fxq "WRAP_BIN=\"$wrap_bin\"" "$wrapper"
+    if grep -En 'ORONIX_BINFMT|\$0' "$wrapper"; then exit 1; fi
+
+    # Run the installed wrapper, skipping only the emulator in exec "$BOX64_BIN" "$@".
+    echo 'exec() { test "$1" = "$BOX64_BIN"; shift; builtin exec "$@"; }' > "$TMPDIR/probe.bash"
+    ln -s "${pkgs.coreutils}/bin/false" "$TMPDIR/box64"
+    for path in "" "${pkgs.coreutils}/bin" "$TMPDIR:$wrap_bin"; do
+      expected="$wrap_bin''${path:+:$path}:${lib.getBin pkgs.util-linux}/bin"
+      actual="$(env -i BASH_ENV="$TMPDIR/probe.bash" PATH="$path" "$bin/box64" ${pkgs.runtimeShell} -eu -c '
+        test "$PATH" = "$1"
+        test "$(command -v box64)" = "$2/box64"
+        box64 ${pkgs.coreutils}/bin/printenv PATH
+      ' sh "$expected" "$wrap_bin")"
+      test "$actual" = "$expected"
+    done
+    touch "$out"
+  '';
 
   steam-test = pkgs.runCommand "oronix-steam-arm64-test" { } ''
     set -euo pipefail
