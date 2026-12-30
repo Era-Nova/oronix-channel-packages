@@ -139,212 +139,212 @@
   ],
   "turnip-710-720": [
     {
-      "version": "v27.0.0-20261229-r2",
-      "date": "2026-12-29",
+      "version": "v27.0.0-20261230-r2",
+      "date": "2026-12-30",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r2/Turnip-v27.0.0-20261229-r2-710-720-Test.zip",
-        "sha256": "cd871063f9ca7d277455d87159d6d83c1a2f12e27707b9adf890bcbdeccf5bab",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230-r2/Turnip-v27.0.0-20261230-r2-710-720-Test.zip",
+        "sha256": "b14ba70821b5283ae91b64133872a91812f061ff1c2489076335f1849294b928",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r2/Turnip-v27.0.0-20261229-r2-710-720-Test-Linux.zip",
-        "sha256": "d7191d8e099f99dfd35ff224659e3a00cac467aafd84e73fd0fb456fcc38b990",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230-r2/Turnip-v27.0.0-20261230-r2-710-720-Test-Linux.zip",
+        "sha256": "031c5cc622112fcc681a28ea2c29fb28bc43b314366da97e016ed2037f7c50f4",
         "path": "libvulkan_freedreno.so"
       }
     },
     {
-      "version": "v27.0.0-20261229",
-      "date": "2026-12-29",
+      "version": "v27.0.0-20261230",
+      "date": "2026-12-30",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229/Turnip-v27.0.0-20261229-710-720-Test.zip",
-        "sha256": "c4c818b670b0ed7db187d173ac954a1369f9801641c2c81ab5504d2fd47c8dbe",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230/Turnip-v27.0.0-20261230-710-720-Test.zip",
+        "sha256": "eb4bf3c1e61cfbb95c57c49d0bf1a0b0354bdb78e15a70322c3708ae2cffe4c9",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229/Turnip-v27.0.0-20261229-710-720-Test-Linux.zip",
-        "sha256": "cbffd94bbb92f1a15a6923d7931eb1d4f11bbaae09aac0ff753f4bfb11837b24",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230/Turnip-v27.0.0-20261230-710-720-Test-Linux.zip",
+        "sha256": "c8d745ae5543056ceef73390fd5e14e9926d1e43026f0722bcc4a0dba017d109",
         "path": "libvulkan_freedreno.so"
       }
     },
     {
-      "version": "v27.0.0-20261228-r4",
-      "date": "2026-12-28",
+      "version": "v27.0.0-20261229-r4",
+      "date": "2026-12-29",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261228-r4/Turnip-v27.0.0-20261228-r4-710-720-Test.zip",
-        "sha256": "61fc58838e607a032f25264fdb7a20027462af2165f28deb73e0f0dbbaf7572f",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r4/Turnip-v27.0.0-20261229-r4-710-720-Test.zip",
+        "sha256": "3f79f57c0b1454b88f4d2a05da948247a650f899fcf9c1291d20b4f4a0f88ce1",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261228-r4/Turnip-v27.0.0-20261228-r4-710-720-Test-Linux.zip",
-        "sha256": "36506d8ab86f57fc9e2ce305aa5be2b70526c06468e747ac5324937c492f281f",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r4/Turnip-v27.0.0-20261229-r4-710-720-Test-Linux.zip",
+        "sha256": "d95d9f8f75d25f855e3977a024207ee6ef01b448a22d7d9d716e596efbc01dfd",
         "path": "libvulkan_freedreno.so"
       }
     }
   ],
   "turnip-8g2-oneui": [
     {
-      "version": "v27.0.0-20261229-r2",
-      "date": "2026-12-29",
+      "version": "v27.0.0-20261230-r2",
+      "date": "2026-12-30",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r2/Turnip-v27.0.0-20261229-r2-8G2-OneUI.zip",
-        "sha256": "e20ef551c47278beee4472a45369b1b24d8dceaf1737231770f76a6e374812c3",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230-r2/Turnip-v27.0.0-20261230-r2-8G2-OneUI.zip",
+        "sha256": "81b39fd46ff0d1a30826100f224a05a37ccc131dea8b59cee56e25157bf8e98a",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r2/Turnip-v27.0.0-20261229-r2-8G2-OneUI-Linux.zip",
-        "sha256": "54d8dcfd5b9955838ef6d39f06af0775f5cf4faf7d63a880c68d6129e249e64b",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230-r2/Turnip-v27.0.0-20261230-r2-8G2-OneUI-Linux.zip",
+        "sha256": "bfdbb8703a77600c78f117a3492cf7fba04b6ac6649ea4a19d42dc364abf2787",
         "path": "libvulkan_freedreno.so"
       }
     },
     {
-      "version": "v27.0.0-20261229",
-      "date": "2026-12-29",
+      "version": "v27.0.0-20261230",
+      "date": "2026-12-30",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229/Turnip-v27.0.0-20261229-8G2-OneUI.zip",
-        "sha256": "b3c26e12439e77ce7feb8069f1a15c45040544559b95ea6e7eaa70e0135e8996",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230/Turnip-v27.0.0-20261230-8G2-OneUI.zip",
+        "sha256": "031f56136454220f65961ab545f964cf876fd80bcdf935882dd7c96bb21990e3",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229/Turnip-v27.0.0-20261229-8G2-OneUI-Linux.zip",
-        "sha256": "11af1828dec413f61de9d323b6251497a6898cf4273deba3312e566fbfd9f28f",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230/Turnip-v27.0.0-20261230-8G2-OneUI-Linux.zip",
+        "sha256": "3bd7efe3d83def448a8bcb3ed6c1e58c6e55e838304f1ed8e1b18a5d674f380a",
         "path": "libvulkan_freedreno.so"
       }
     },
     {
-      "version": "v27.0.0-20261228-r4",
-      "date": "2026-12-28",
+      "version": "v27.0.0-20261229-r4",
+      "date": "2026-12-29",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261228-r4/Turnip-v27.0.0-20261228-r4-8G2-OneUI.zip",
-        "sha256": "51c0bd0d57c5ae5e94cffd2a7444f6b530a5cb9de4a027265ee450cb51a7a29c",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r4/Turnip-v27.0.0-20261229-r4-8G2-OneUI.zip",
+        "sha256": "0dbde3cf8dd0ffe4aae742752a5f5770db6d98d3d79a478533be933672de0340",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261228-r4/Turnip-v27.0.0-20261228-r4-8G2-OneUI-Linux.zip",
-        "sha256": "c81bad5fa87d7881f47cc1f70006907bb0a078d488efc949f8bc71fba3a57da4",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r4/Turnip-v27.0.0-20261229-r4-8G2-OneUI-Linux.zip",
+        "sha256": "9a31c20f294b8c80f6d1e01505e44fdae9b2ac0dcaf1b8cdaa8de0163fd92ad0",
         "path": "libvulkan_freedreno.so"
       }
     }
   ],
   "turnip-a8xx": [
     {
-      "version": "v27.0.0-20261229-r2",
-      "date": "2026-12-29",
+      "version": "v27.0.0-20261230-r2",
+      "date": "2026-12-30",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r2/Turnip-v27.0.0-20261229-r2-A8xx.zip",
-        "sha256": "f465c70af7eb285ef6d8fa30cc61b379978cefbb800e675aa22eb3b6dd9aa02d",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230-r2/Turnip-v27.0.0-20261230-r2-A8xx.zip",
+        "sha256": "b60dd4d167090aa017ca2c2272039813c0d623574bb75f41f1c3bc7316e1e521",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r2/Turnip-v27.0.0-20261229-r2-A8xx-Linux.zip",
-        "sha256": "3b84cad95bffbf77aa9b81246b02e2650372245d5fd94c237c4683632fdad41d",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230-r2/Turnip-v27.0.0-20261230-r2-A8xx-Linux.zip",
+        "sha256": "0144d639f499b3fe8d4300f00bbacff72db0a51ce5118b82e6a3f1ce80c86384",
         "path": "libvulkan_freedreno.so"
       }
     },
     {
-      "version": "v27.0.0-20261229",
-      "date": "2026-12-29",
+      "version": "v27.0.0-20261230",
+      "date": "2026-12-30",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229/Turnip-v27.0.0-20261229-A8xx.zip",
-        "sha256": "1b044e0e4f9e8ddc14fd760a189267515095fb2b4009a35bd322f1df6e98bff7",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230/Turnip-v27.0.0-20261230-A8xx.zip",
+        "sha256": "371025b4100f594704a30adf0f0ffe5b9b6ab9a065de15945c148dcb9de5d508",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229/Turnip-v27.0.0-20261229-A8xx-Linux.zip",
-        "sha256": "8a03512f14614ae3f6cb14dc448f56e0474fc53e3a03ef220fe00c4227699c8a",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230/Turnip-v27.0.0-20261230-A8xx-Linux.zip",
+        "sha256": "05e3a81367c5f34ad9c63d81b13052a822dfff29f4fb6917d94f285506b462f9",
         "path": "libvulkan_freedreno.so"
       }
     },
     {
-      "version": "v27.0.0-20261228-r4",
-      "date": "2026-12-28",
+      "version": "v27.0.0-20261229-r4",
+      "date": "2026-12-29",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261228-r4/Turnip-v27.0.0-20261228-r4-A8xx.zip",
-        "sha256": "08d9621b45cc597143127fe28686e36a00bfc109eb12333ae45453bbce0c0eb1",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r4/Turnip-v27.0.0-20261229-r4-A8xx.zip",
+        "sha256": "74c549d18bb55482dca935ea0fdce4c93e0ffcb43ca36476c400ed7ed804647a",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261228-r4/Turnip-v27.0.0-20261228-r4-A8xx-Linux.zip",
-        "sha256": "8882dfc9e65f9cb17e00cefa63162150242b5553b5e9e5eb09a2659a22117f5d",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r4/Turnip-v27.0.0-20261229-r4-A8xx-Linux.zip",
+        "sha256": "93c39ad0f731d71780ecd396f205274faa9397c520d464b407613a40d5253d9b",
         "path": "libvulkan_freedreno.so"
       }
     }
   ],
   "turnip-banners-aio": [
     {
-      "version": "v27.0.0-20261229-r2",
-      "date": "2026-12-29",
+      "version": "v27.0.0-20261230-r2",
+      "date": "2026-12-30",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r2/Turnip-v27.0.0-20261229-r2-Banners-AIO.zip",
-        "sha256": "33ee7ff940e71d7af50c8d6ed6ebc7d470a8f4c527e2c268b0aba79e2a7fa3c9",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230-r2/Turnip-v27.0.0-20261230-r2-Banners-AIO.zip",
+        "sha256": "db1953d08bc8893e28eff5f9b7c7349e6465281c07bd04b7cd2fd5f74b27ed90",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r2/Turnip-v27.0.0-20261229-r2-Banners-AIO-Linux.zip",
-        "sha256": "b4720e883264dc4265f97acdcb8c95ba71b3b214e3fbd75239bf48f33661f93f",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230-r2/Turnip-v27.0.0-20261230-r2-Banners-AIO-Linux.zip",
+        "sha256": "22f1bff10ef1a16607cc89d88e931bad407e9a406a75f5a3e3fbec4bcf9957b9",
         "path": "libvulkan_freedreno.so"
       }
     },
     {
-      "version": "v27.0.0-20261229",
-      "date": "2026-12-29",
+      "version": "v27.0.0-20261230",
+      "date": "2026-12-30",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229/Turnip-v27.0.0-20261229-Banners-AIO.zip",
-        "sha256": "9489dcfb4aa18888fdfcda72b90fb40115d43834789e9416bdf525ef43eba0f8",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230/Turnip-v27.0.0-20261230-Banners-AIO.zip",
+        "sha256": "73e608569cc6656eceac859bf47fa4b88b68b06ff9708de56f682440e134d78c",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229/Turnip-v27.0.0-20261229-Banners-AIO-Linux.zip",
-        "sha256": "d89362f09863091d405ab1b242e3ddad94083b8172f1b18fa4883290ecf6a628",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230/Turnip-v27.0.0-20261230-Banners-AIO-Linux.zip",
+        "sha256": "eab293ff0f1bebb999769838df86f4951515a575a2683375113d4fdaea724992",
         "path": "libvulkan_freedreno.so"
       }
     },
     {
-      "version": "v27.0.0-20261228-r4",
-      "date": "2026-12-28",
+      "version": "v27.0.0-20261229-r4",
+      "date": "2026-12-29",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261228-r4/Turnip-v27.0.0-20261228-r4-Banners-AIO.zip",
-        "sha256": "9c5a79f64b7db7662c88454c0de0fb38afed151ed83ef6209be6cdb3673fe093",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r4/Turnip-v27.0.0-20261229-r4-Banners-AIO.zip",
+        "sha256": "4753c2d225d13861bc8c705403d62e4fac069777bce2cca416c203be7ea80f8f",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261228-r4/Turnip-v27.0.0-20261228-r4-Banners-AIO-Linux.zip",
-        "sha256": "b3cf505964e7a25a6023cb150aa9c9ade8cc7a73be72fa16da3fb8d599c3f669",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r4/Turnip-v27.0.0-20261229-r4-Banners-AIO-Linux.zip",
+        "sha256": "2f9fd7081eaa5c90a557671d1b684592485fba251b0414cd9e0e6737cf808706",
         "path": "libvulkan_freedreno.so"
       }
     }
@@ -438,53 +438,53 @@
   ],
   "turnip-standard": [
     {
-      "version": "v27.0.0-20261229-r2",
-      "date": "2026-12-29",
+      "version": "v27.0.0-20261230-r2",
+      "date": "2026-12-30",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r2/Turnip-v27.0.0-20261229-r2.zip",
-        "sha256": "8b80a8c1ad7ca207b05497f9dc38a90741d5ac3c57c914f6f55e43639384093a",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230-r2/Turnip-v27.0.0-20261230-r2.zip",
+        "sha256": "9ada6c0c2246a22607ac0b2d3ab08e57e6d1be3ee568d5f7ab4f9534e283f77a",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r2/Turnip-v27.0.0-20261229-r2-Linux.zip",
-        "sha256": "d04001390bdcbf3806de1f1d5f6e39fc4a420210a99baa2f51ad8a5ff7a5b35c",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230-r2/Turnip-v27.0.0-20261230-r2-Linux.zip",
+        "sha256": "195f9b726bf69cfff45ab1bbc7e4d633ace2908f5a1951add66d5843b9958c43",
         "path": "libvulkan_freedreno.so"
       }
     },
     {
-      "version": "v27.0.0-20261229",
-      "date": "2026-12-29",
+      "version": "v27.0.0-20261230",
+      "date": "2026-12-30",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229/Turnip-v27.0.0-20261229.zip",
-        "sha256": "64e2cfcb3783f47b48afee63134a8ce9ab6f632c2a12f3589abc23f3feefc528",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230/Turnip-v27.0.0-20261230.zip",
+        "sha256": "37396e8444c929e1337425c8149a398284be2ffeb1f63780d285be85cce12c6f",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229/Turnip-v27.0.0-20261229-Linux.zip",
-        "sha256": "af8eedb3f61690962801d7d68912045e43d2278cc133d7e91778bb3fce1b2462",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261230/Turnip-v27.0.0-20261230-Linux.zip",
+        "sha256": "e25c812e436497e78f28c37dd313ed652c0d6bac995df410f67b5f5fc2d42b97",
         "path": "libvulkan_freedreno.so"
       }
     },
     {
-      "version": "v27.0.0-20261228-r4",
-      "date": "2026-12-28",
+      "version": "v27.0.0-20261229-r4",
+      "date": "2026-12-29",
       "vulkanApiVersion": "1.4.370",
       "recipe": "turnip-banner",
       "host": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261228-r4/Turnip-v27.0.0-20261228-r4.zip",
-        "sha256": "dfb87f1c5eb7f36d753a0a2a6c9220d26269984b2738b51a079e555d4f342637",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r4/Turnip-v27.0.0-20261229-r4.zip",
+        "sha256": "49954cd2bf62c2117dae1dde07dc4ec626abb9d6a81394eab18a02e085d06659",
         "path": "libvulkan_freedreno.so",
         "minApi": 30
       },
       "guest": {
-        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261228-r4/Turnip-v27.0.0-20261228-r4-Linux.zip",
-        "sha256": "1d9de885ce039a2eecd800bad2f960cd2d499720e565624fd769d21af9a72eb7",
+        "url": "https://github.com/The412Banner/Banners-Turnip/releases/download/v27.0.0-20261229-r4/Turnip-v27.0.0-20261229-r4-Linux.zip",
+        "sha256": "e3a9463a888d92cd5dcc333c8ca9e60015786527617e1f0b14c562483ea5cd6f",
         "path": "libvulkan_freedreno.so"
       }
     }
