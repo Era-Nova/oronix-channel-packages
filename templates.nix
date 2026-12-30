@@ -74,20 +74,6 @@
       ai-webui = { name = "Llama.cpp WebUI"; exec = "oronix-llama-webui"; terminal = true; };
     };
   };
-  box64-wine = {
-    base = "desktop";
-    name = { en = "Windows Apps (Box64 + Wine · Experimental)"; zh-CN = "Windows 应用 (Box64 + Wine · 实验性)"; };
-    description = { en = "Experimental ARM64 preset. Installs Box64 0.4.4, x86_64 Wine 11.0 WoW64 (winewayland.drv), DXVK 3.1.1 (64-bit & 32-bit), and DejaVu fonts with an unprivileged wine user, Zink/Turnip acceleration, and .exe / winecfg / Explorer / DXVK tools."; zh-CN = "实验性 ARM64 预设。预装 Box64 0.4.4、x86_64 Wine 11.0 WoW64（winewayland.drv）、DXVK 3.1.1（64 位与 32 位）与 DejaVu 字体，预设普通用户 wine、Zink/Turnip 加速及 .exe 启动、Wine 设置、文件管理与 DXVK 工具。"; };
-    instanceName = "Windows (Box64)";
-    packages = [ "box64-wine" "dejavu-fonts" ];
-    instance = { fakeRoot = false; username = "wine"; zink = true; compatSandbox = true; };
-    launchers = {
-      wine-run = { name = "Run Windows .exe"; exec = "oronix-wine-run"; terminal = true; };
-      wine-cfg = { name = "Wine Configuration"; exec = "oronix-wine winecfg"; terminal = false; };
-      wine-explorer = { name = "Wine File Explorer"; exec = "oronix-wine winefile"; terminal = false; orientation = "landscape"; disableAutoIme = true; };
-      wine-dxvk = { name = "Wine / DXVK Status & Setup"; exec = "oronix-wine-dxvk"; terminal = true; };
-    };
-  };
   cli-workspace = {
     base = "cli";
     name = { en = "CLI Workspace"; zh-CN = "轻量命令行工作区"; };
