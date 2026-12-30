@@ -171,6 +171,18 @@ in
     touch "$out"
   '';
 
+  wine-compat =
+    let
+      wine = (import ./compat.nix).recipes.wine;
+      isWine = name: builtins.elem name wine;
+    in
+    assert lib.all isWine [
+      "wine" "wine64" "oronix-wine" "winecfg" "wineboot" "wineconsole"
+      "explorer.exe" "regedit" "msiexec" "winefile" "notepad"
+    ];
+    assert !(lib.any isWine [ "box64" "oronix-box64" ]);
+    pkgs.writeText "oronix-wine-compat.json" (builtins.toJSON wine);
+
   steam-test = pkgs.runCommand "oronix-steam-arm64-test" { } ''
     set -euo pipefail
     work="$TMPDIR/steam-test"

@@ -6,7 +6,7 @@
     vscode = [ "code" "code-oss" "code-insiders" "codium" "vscodium" "cursor" "windsurf" ];
     zed = [ "zed" "zeditor" "zed-editor" "zed-preview" "dev.zed.zed" "dev.zed.zed-preview" ];
     x11 = [ "wps" "et" "wpp" "wpspdf" "wpsoffice" "wps-office-wps" "wps-office-et" "wps-office-wpp" "wps-office-pdf" "wps-office-prometheus" ];
-    wine = [ "wine" "wine64" "oronix-wine" "winecfg" "wineboot" "wineconsole" "box64" "oronix-box64" "explorer.exe" "regedit" "msiexec" "winefile" "notepad" ];
+    wine = [ "wine" "wine64" "oronix-wine" "winecfg" "wineboot" "wineconsole" "explorer.exe" "regedit" "msiexec" "winefile" "notepad" ];
     paseo = [ "paseo" "paseo-desktop" ];
   };
 
