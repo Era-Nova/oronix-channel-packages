@@ -2,7 +2,7 @@
   description = "Oronix packages channel";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/c4761e97a7a1219b83355ea42658cecc5f6d9b40";
+    nixpkgs.url = "github:NixOS/nixpkgs/0a961f2ba865a8881a7689536f72d7a37a9b0c9b";
     wm-niri = {
       url = "github:Era-Nova/oronix/v0.5.11?dir=wm/oronix-wm-niri";
       inputs.nixpkgs.follows = "nixpkgs";
